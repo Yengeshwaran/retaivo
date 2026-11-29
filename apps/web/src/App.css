@@ -1,0 +1,30 @@
+.app-shell {
+  width: min(100%, 430px);
+  min-height: 100svh;
+  margin: 0 auto;
+  padding: 16px;
+  background: #fff;
+  box-sizing: border-box;
+}
+.topbar { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #dbe4df; padding-bottom: 12px; }
+.brand { margin: 0; color: #174d3a; font-weight: 800; letter-spacing: 0.08em; }
+.subtitle { margin: 2px 0 0; color: #587064; font-size: 0.82rem; }
+.demo-badge { border-radius: 999px; background: #dff5e9; color: #17643e; padding: 8px 10px; font-size: 0.75rem; font-weight: 800; }
+.language-panel { margin-top: 20px; }
+.language-panel h1 { font-size: 1.35rem; margin: 0 0 12px; }
+.language-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.language-button { min-height: 52px; border: 2px solid #b8c9c1; border-radius: 10px; background: #fff; color: #173a2d; font-size: 1rem; font-weight: 700; }
+.language-button.selected { border-color: #1b7652; background: #e9f7ef; box-shadow: 0 0 0 2px #a7d8be; }
+.voice-console { display: grid; justify-items: center; margin: 28px 0 20px; }
+.mic-button { width: 112px; height: 112px; border: 0; border-radius: 50%; background: #1b7652; color: #fff; font-weight: 800; box-shadow: 0 8px 20px rgba(23,77,58,.22); }
+.voice-status { margin: 10px 0 0; color: #587064; }
+.typed-fallback { border-top: 1px solid #dbe4df; padding-top: 16px; }
+.typed-fallback label { display:block; margin-bottom: 8px; font-weight: 700; }
+.typed-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.typed-row input { min-width: 0; min-height: 48px; border: 1px solid #9aaca3; border-radius: 8px; padding: 0 12px; }
+.typed-row button { min-height: 48px; border: 0; border-radius: 8px; padding: 0 16px; background:#174d3a; color:#fff; font-weight:800; }
+.typed-row button:disabled { opacity:.45; }
+.developer-section { margin-top: 20px; }
+.developer-toggle { width:100%; min-height:48px; border:1px solid #c7d3cd; border-radius:8px; background:#f7faf8; color:#173a2d; font-weight:700; text-align:left; padding:0 12px; }
+.developer-panel { margin-top:8px; border-radius:8px; background:#edf3f0; padding:10px 12px; font-size:.85rem; }
+.developer-panel p { margin:5px 0; }
