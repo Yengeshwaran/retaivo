@@ -82,6 +82,7 @@ def create_pipecat_worker(
     settings: Settings,
     language: str,
     keyterms: list[str] | None = None,
+    extra_processors: list[Any] | None = None,
 ) -> tuple[Any, Any]:
     """Instantiate PipelineWorker and WorkerRunner when live keys & Pipecat are available."""
     if settings.is_demo_mode or not settings.sarvam_api_key:
@@ -114,7 +115,7 @@ def create_pipecat_worker(
         use_interim=cfg["turn_strategy"]["use_interim"],
     )
 
-    pipeline = Pipeline([transport.input(), stt, tts, transport.output()])
+    pipeline = Pipeline([transport.input(), stt, *(extra_processors or []), tts, transport.output()])
     worker = PipelineWorker(pipeline, params=PipelineParams(**cfg["pipeline_params"]))
     runner = WorkerRunner()
     return worker, runner
