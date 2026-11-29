@@ -1,0 +1,11 @@
+{
+  "id": "doc_01",
+  "kind": "invoice",
+  "sha256": "9f2c...",
+  "extraction_status": "done",
+  "provider": "fixture",
+  "header": {"supplier_name": {"value": "Saravana Traders", "confidence": 0.97}, "invoice_no": {"value": "ST-4471", "confidence": 0.94}},
+  "lines": [{"line_no": 4, "raw_description": "FORTUNE SUNLITE OIL 1L", "product_id": "prd_07", "match_decision": "AUTO", "qty": {"value": 12, "confidence": 0.96}, "unit": "bottle", "rate_paise": {"value": 10000, "confidence": 0.91}, "source": {"page": 1, "bbox": [0.08, 0.41, 0.92, 0.46]}}],
+  "arithmetic_ok": true,
+  "review_required": [{"line_no": 6, "field": "qty", "reason": "confidence 0.62 < 0.70"}]
+}

@@ -1,0 +1,8 @@
+{
+  "import_id": "imp_01",
+  "status": "confirmed",
+  "committed_rows": 2,
+  "source_document_id": "doc_import_01",
+  "idempotency_key": "8d69bea2-0fdc-49e6-9f1d-605e49e551e4",
+  "audit_id": "aud_01"
+}

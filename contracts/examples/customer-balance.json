@@ -1,0 +1,8 @@
+{
+  "customer": {"id": "cus_61", "name": "Ramesh Kumar", "locality": "Anna Nagar"},
+  "balance_paise": 40000,
+  "as_of": "2026-11-29T10:05:00+05:30",
+  "breakdown": {"opening_paise": 50000, "credit_sales_paise": 30000, "payments_paise": 40000},
+  "entries": [{"id": "led_11", "kind": "payment", "amount_paise": 40000, "ts": "2026-11-25", "ref": "UPI", "source": "import"}],
+  "speak": {"amount_rupees": 400}
+}

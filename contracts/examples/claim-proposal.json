@@ -1,0 +1,4 @@
+{
+  "claim": {"id": "clm_01", "status": "draft", "total_potential_paise": 44800},
+  "pending_action": {"id": "act_01", "kind": "approve_claim", "status": "pending", "readback": "Report for Saravana Traders, invoice ST-4471: oil short 2 bottles, detergent 2 damaged, rate 4 rupees high on 12 bottles. Approve claim draft?"}
+}
