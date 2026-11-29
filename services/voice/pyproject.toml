@@ -1,0 +1,26 @@
+[project]
+name = "retaivo-voice"
+version = "0.1.0"
+description = "Pipecat voice orchestration, SSE events, and typed fallback for RETAIVO"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "fastapi==0.115.6",
+    "httpx==0.28.1",
+    "pipecat-ai[sarvam,websocket]==1.14.0",
+    "pydantic==2.10.6",
+    "pydantic-settings==2.7.1",
+    "pyyaml==6.0.2",
+    "uvicorn[standard]==0.34.0",
+]
+
+[dependency-groups]
+dev = [
+    "jsonschema==4.23.0",
+    "pytest==8.3.4",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+

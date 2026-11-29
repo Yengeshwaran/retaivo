@@ -1,0 +1,8 @@
+{
+  "supplier_id": "sup_01",
+  "product_id": "prd_07",
+  "entries": [
+    {"rate_paise": 9600, "date": "2026-11-15", "source": "owner_approved"}
+  ]
+}
+

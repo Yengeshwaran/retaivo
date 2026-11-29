@@ -1,0 +1,10 @@
+{
+  "session_id": "rcv_01",
+  "recorded": 2,
+  "status": "awaiting_confirmation",
+  "readback": [
+    {"product": "Fortune Sunlite Refined Oil 1 L", "accepted": 10, "damaged": 0, "unit": "bottle"},
+    {"product": "Surf Excel 1 kg", "accepted": 8, "damaged": 2, "unit": "pack"}
+  ]
+}
+

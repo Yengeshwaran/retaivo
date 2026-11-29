@@ -1,0 +1,35 @@
+[
+  {"id": "utt_01", "language": "en-IN", "text": "How much does Ramesh owe?", "expected_intent": "customer_balance", "slots": {"name": "Ramesh"}},
+  {"id": "utt_02", "language": "en-IN", "text": "How much does Ramesh Kumar owe?", "expected_intent": "customer_balance", "slots": {"name": "Ramesh Kumar"}},
+  {"id": "utt_03", "language": "en-IN", "text": "Last rate of Fortune oil from Saravana?", "expected_intent": "price_history", "slots": {"product": "Fortune oil", "supplier": "Saravana"}},
+  {"id": "utt_04", "language": "en-IN", "text": "Start Saravana delivery", "expected_intent": "start_receiving", "slots": {"supplier": "Saravana"}},
+  {"id": "utt_05", "language": "en-IN", "text": "Fortune oil 10 received, detergent 8 good 2 damaged", "expected_intent": "record_received", "slots": {"items": [{"product": "Fortune oil", "accepted": 10, "damaged": 0}, {"product": "detergent", "accepted": 8, "damaged": 2}]}},
+  {"id": "utt_06", "language": "en-IN", "text": "What is the difference?", "expected_intent": "show_reconciliation", "slots": {}},
+  {"id": "utt_07", "language": "en-IN", "text": "Prepare the supplier report", "expected_intent": "propose_claim", "slots": {}},
+  {"id": "utt_08", "language": "en-IN", "text": "Yes approve", "expected_intent": "confirm", "slots": {}},
+  {"id": "utt_09", "language": "en-IN", "text": "No keep as draft", "expected_intent": "reject", "slots": {}},
+  {"id": "utt_10", "language": "en-IN", "text": "No, 9 not 10", "expected_intent": "correct", "slots": {"qty": 9}},
+
+  {"id": "utt_11", "language": "hi-IN", "text": "रमेश का बाकी कितना है?", "expected_intent": "customer_balance", "slots": {"name": "रमेश"}},
+  {"id": "utt_12", "language": "hi-IN", "text": "रमेश कुमार का कितना बकाया है?", "expected_intent": "customer_balance", "slots": {"name": "रमेश कुमार"}},
+  {"id": "utt_13", "language": "hi-IN", "text": "सरवणा से फॉर्च्यून तेल का पिछला रेट क्या था?", "expected_intent": "price_history", "slots": {"product": "फॉर्च्यून तेल", "supplier": "सरवणा"}},
+  {"id": "utt_14", "language": "hi-IN", "text": "सरवणा डिलीवरी शुरू करो", "expected_intent": "start_receiving", "slots": {"supplier": "सरवणा"}},
+  {"id": "utt_15", "language": "hi-IN", "text": "फॉर्च्यून तेल 10 मिला, सर्फ 8 अच्छा 2 खराब", "expected_intent": "record_received", "slots": {"items": [{"product": "फॉर्च्यून तेल", "accepted": 10, "damaged": 0}, {"product": "सर्फ", "accepted": 8, "damaged": 2}]}},
+  {"id": "utt_16", "language": "hi-IN", "text": "कितना फर्क है?", "expected_intent": "show_reconciliation", "slots": {}},
+  {"id": "utt_17", "language": "hi-IN", "text": "सप्लायर रिपोर्ट तैयार करो", "expected_intent": "propose_claim", "slots": {}},
+  {"id": "utt_18", "language": "hi-IN", "text": "हाँ मंजूर है", "expected_intent": "confirm", "slots": {}},
+  {"id": "utt_19", "language": "hi-IN", "text": "नहीं ड्राफ्ट रखो", "expected_intent": "reject", "slots": {}},
+  {"id": "utt_20", "language": "hi-IN", "text": "रुको", "expected_intent": "stop", "slots": {}},
+
+  {"id": "utt_21", "language": "ta-IN", "text": "ரமேஷ் எவ்வளவு பாக்கி?", "expected_intent": "customer_balance", "slots": {"name": "ரமேஷ்"}},
+  {"id": "utt_22", "language": "ta-IN", "text": "ரமேஷ் குமார் எவ்வளவு பாக்கி?", "expected_intent": "customer_balance", "slots": {"name": "ரமேஷ் குமார்"}},
+  {"id": "utt_23", "language": "ta-IN", "text": "சரவணா கிட்ட ஃபார்ச்சூன் ஆயில் போன ரேட் என்ன?", "expected_intent": "price_history", "slots": {"product": "ஃபார்ச்சூன் ஆயில்", "supplier": "சரவணா"}},
+  {"id": "utt_24", "language": "ta-IN", "text": "சரவணா டெலிவரி தொடங்கு", "expected_intent": "start_receiving", "slots": {"supplier": "சரவணா"}},
+  {"id": "utt_25", "language": "ta-IN", "text": "ஃபார்ச்சூன் ஆயில் 10 வந்தது, சர்ஃப் 8 நல்லது 2 டேமேஜ்", "expected_intent": "record_received", "slots": {"items": [{"product": "ஃபார்ச்சூன் ஆயில்", "accepted": 10, "damaged": 0}, {"product": "சர்ஃப்", "accepted": 8, "damaged": 2}]}},
+  {"id": "utt_26", "language": "ta-IN", "text": "என்ன வித்தியாசம்?", "expected_intent": "show_reconciliation", "slots": {}},
+  {"id": "utt_27", "language": "ta-IN", "text": "சப்ளையர் ரிப்போர்ட் தயார் பண்ணு", "expected_intent": "propose_claim", "slots": {}},
+  {"id": "utt_28", "language": "ta-IN", "text": "சரி ஓகே", "expected_intent": "confirm", "slots": {}},
+  {"id": "utt_29", "language": "ta-IN", "text": "வேண்டாம் டிராஃப்ட் வை", "expected_intent": "reject", "slots": {}},
+  {"id": "utt_30", "language": "ta-IN", "text": "நிறுத்து", "expected_intent": "stop", "slots": {}}
+]
+
