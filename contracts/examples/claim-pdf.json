@@ -1,0 +1,8 @@
+{
+  "claim_id": "clm_01",
+  "status": "approved",
+  "pdf_url": "/api/v1/claims/clm_01/pdf",
+  "title": "Potential Supplier Discrepancy Report - Draft for Supplier Review",
+  "disclaimer": "Potential discrepancies for owner review. Not proof of supplier liability.",
+  "sources": ["po_01#poi_01", "doc_01#line4", "utt_0031"]
+}

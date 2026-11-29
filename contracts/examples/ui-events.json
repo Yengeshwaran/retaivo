@@ -1,0 +1,11 @@
+[
+  {"id": "evt_001", "ts": "2026-11-29T10:05:01+05:30", "session_id": "vs_01", "type": "state", "data": {"state": "listening", "language": "ta-IN"}},
+  {"id": "evt_002", "ts": "2026-11-29T10:05:02+05:30", "session_id": "vs_01", "type": "transcript_partial", "data": {"text": "Ramesh ku", "utterance_id": "utt_0012"}},
+  {"id": "evt_003", "ts": "2026-11-29T10:05:03+05:30", "session_id": "vs_01", "type": "transcript_final", "data": {"text": "Ramesh Kumar evvalavu baaki", "utterance_id": "utt_0012", "detected_language": "ta-IN"}},
+  {"id": "evt_004", "ts": "2026-11-29T10:05:04+05:30", "session_id": "vs_01", "type": "assistant_text", "data": {"text": "Ramesh Kumar owes four hundred rupees.", "speakable": "Ramesh Kumar owes four hundred rupees.", "utterance_id": "utt_0012"}},
+  {"id": "evt_005", "ts": "2026-11-29T10:05:04+05:30", "session_id": "vs_01", "type": "card", "data": {"card": "customer_balance", "payload": {"customer_id": "cus_61", "balance_paise": 40000}}},
+  {"id": "evt_006", "ts": "2026-11-29T10:05:05+05:30", "session_id": "vs_01", "type": "clarification", "data": {"slot": "customer", "options": [{"id": "cus_61", "label": "Ramesh Kumar, Anna Nagar"}, {"id": "cus_62", "label": "Ramesh Babu, T Nagar"}]}},
+  {"id": "evt_007", "ts": "2026-11-29T10:05:08+05:30", "session_id": "vs_01", "type": "confirmation_request", "data": {"action_id": "act_01", "readback": "Approve claim draft?", "expires_in_s": 60}},
+  {"id": "evt_008", "ts": "2026-11-29T10:05:09+05:30", "session_id": "vs_01", "type": "metrics", "data": {"speech_end_to_first_audio_ms": 1180, "stt_ms": 240, "tool_ms": 35, "llm_ms": 0, "tts_first_byte_ms": 310}},
+  {"id": "evt_009", "ts": "2026-11-29T10:05:10+05:30", "session_id": "vs_01", "type": "error", "data": {"code": "PROVIDER_UNAVAILABLE", "message": "Speech service not reachable", "recoverable": true}}
+]

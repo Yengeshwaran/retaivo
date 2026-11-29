@@ -1,0 +1,216 @@
+openapi: 3.1.0
+info:
+  title: RETAIVO Round 2 Shared Contract
+  version: 0.1.0-proposed
+  description: Proposed contract. Existing runtime has not adopted it yet.
+servers:
+  - url: /api/v1
+security:
+  - ShopId: []
+paths:
+  /health:
+    get:
+      summary: API liveness
+      responses: { '200': { description: Healthy } }
+  /config:
+    get:
+      summary: Demo/provider configuration without secrets
+      responses: { '200': { description: Configuration, content: { application/json: { schema: { $ref: '#/components/schemas/Config' } } } } }
+  /demo/reset:
+    post:
+      summary: Reload demo seed data
+      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
+      responses: { '200': { description: Reset }, '403': { $ref: '#/components/responses/Error' } }
+  /imports/template:
+    get:
+      parameters: [ { name: kind, in: query, required: true, schema: { type: string, enum: [customers, products, ledger, po] } } ]
+      responses: { '200': { description: XLSX or CSV template } }
+  /imports:
+    post:
+      summary: Upload import and return mapping preview
+      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody: { required: true, content: { multipart/form-data: { schema: { type: object, required: [file, kind], properties: { file: { type: string, format: binary }, kind: { type: string } } } } } }
+      responses: { '201': { description: Import preview, content: { application/json: { schema: { $ref: '#/components/schemas/ImportPreview' } } } }, '422': { $ref: '#/components/responses/Error' } }
+  /imports/{id}/mapping:
+    put:
+      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [mapping], properties: { mapping: { type: object, additionalProperties: { type: string } } } } } } }
+      responses: { '200': { description: Mapping saved }, '422': { $ref: '#/components/responses/Error' } }
+  /imports/{id}/preview:
+    get:
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: Import preview, content: { application/json: { schema: { $ref: '#/components/schemas/ImportPreview' } } } } }
+  /imports/{id}/confirm:
+    post:
+      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      responses: { '200': { description: Atomic import confirmation, content: { application/json: { schema: { $ref: '#/components/schemas/ImportConfirmation' } } } }, '422': { $ref: '#/components/responses/Error' } }
+  /customers/balance:
+    get:
+      parameters: [ { name: name, in: query, required: true, schema: { type: string } } ]
+      responses:
+        '200': { description: Customer balance, content: { application/json: { schema: { $ref: '#/components/schemas/CustomerBalance' }, examples: { ramesh: { externalValue: examples/customer-balance.json } } } } }
+        '409': { $ref: '#/components/responses/AmbiguousCustomer' }
+  /customers/{id}/balance:
+    get:
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: Customer balance, content: { application/json: { schema: { $ref: '#/components/schemas/CustomerBalance' } } } }, '404': { $ref: '#/components/responses/Error' } }
+  /products/resolve:
+    get:
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string } }
+        - { name: supplier_id, in: query, schema: { type: string, pattern: '^sup_' } }
+        - { name: limit, in: query, schema: { type: integer, default: 3, maximum: 5 } }
+      responses: { '200': { description: Product resolution, content: { application/json: { schema: { $ref: '#/components/schemas/ProductResolution' } } } } }
+  /products/{id}/aliases:
+    post:
+      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AliasRequest' } } } }
+      responses: { '201': { description: Alias created }, '409': { $ref: '#/components/responses/Error' } }
+  /voice/keyterms:
+    get:
+      parameters: [ { name: supplier_id, in: query, schema: { type: string, pattern: '^sup_' } } ]
+      responses: { '200': { description: Recognition hints, content: { application/json: { schema: { $ref: '#/components/schemas/Keyterms' } } } } }
+  /suppliers/resolve:
+    get:
+      parameters: [ { name: q, in: query, required: true, schema: { type: string } } ]
+      responses: { '200': { description: Supplier candidates } }
+  /price-history:
+    get:
+      parameters:
+        - { name: supplier_id, in: query, required: true, schema: { type: string, pattern: '^sup_' } }
+        - { name: product_id, in: query, required: true, schema: { type: string, pattern: '^prd_' } }
+        - { name: limit, in: query, schema: { type: integer, default: 5 } }
+      responses: { '200': { description: Confirmed purchase price history } }
+  /receiving-sessions:
+    post:
+      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [supplier_id], properties: { supplier_id: { type: string, pattern: '^sup_' }, po_id: { type: [string, 'null'], pattern: '^po_' } } } } } }
+      responses: { '201': { description: Receiving session, content: { application/json: { schema: { $ref: '#/components/schemas/ReceivingSession' } } } }, '409': { $ref: '#/components/responses/Error' } }
+  /receiving-sessions/{id}:
+    get:
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: "Session, lines, receipt, and status", content: { application/json: { schema: { $ref: '#/components/schemas/ReceivingSession' } } } } }
+  /documents:
+    post:
+      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody: { required: true, content: { multipart/form-data: { schema: { type: object, required: [file, kind], properties: { file: { type: string, format: binary }, kind: { type: string, enum: [invoice, photo, evidence] }, receiving_session_id: { type: string, pattern: '^rcv_' } } } } } }
+      responses: { '202': { description: Extraction accepted }, '422': { $ref: '#/components/responses/Error' } }
+  /documents/{id}:
+    get:
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: Extraction result, content: { application/json: { schema: { $ref: '#/components/schemas/Document' } } } }, '503': { $ref: '#/components/responses/Error' } }
+  /receiving-sessions/{id}/invoice-lines/{line_id}:
+    patch:
+      parameters: [ { $ref: '#/components/parameters/Id' }, { name: line_id, in: path, required: true, schema: { type: string } }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { product_id: { type: string, pattern: '^prd_' }, qty: { type: integer }, rate_paise: { type: integer } } } } } }
+      responses: { '200': { description: Corrected line retains original values } }
+  /receiving-sessions/{id}/received:
+    post:
+      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReceivedRequest' } } } }
+      responses: { '200': { description: Readback awaiting confirmation, content: { application/json: { schema: { $ref: '#/components/schemas/ReceivedResponse' } } } }, '409': { $ref: '#/components/responses/Error' } }
+  /receiving-sessions/{id}/reconciliation:
+    get:
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: Deterministic reconciliation, content: { application/json: { schema: { $ref: '#/components/schemas/Reconciliation' } } } } }
+  /receiving-sessions/{id}/photos:
+    post:
+      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody: { required: true, content: { multipart/form-data: { schema: { type: object, required: [file], properties: { file: { type: string, format: binary }, line_id: { type: string } } } } } }
+      responses: { '201': { description: Evidence attached } }
+  /receiving-sessions/{id}/propose-claim:
+    post:
+      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      responses: { '201': { description: Claim draft and pending action, content: { application/json: { schema: { $ref: '#/components/schemas/ClaimProposal' } } } }, '409': { $ref: '#/components/responses/Error' } }
+  /pending-actions/{id}/confirm:
+    post:
+      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ActionDecision' } } } }
+      responses: { '200': { description: "Approved claim and closed session", content: { application/json: { schema: { $ref: '#/components/schemas/ActionConfirmation' } } } }, '422': { $ref: '#/components/responses/Error' } }
+  /pending-actions/{id}/reject:
+    post:
+      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ActionDecision' } } } }
+      responses: { '200': { description: Draft kept } }
+  /claims/{id}:
+    get:
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: Claim status and sources } }
+  /claims/{id}/pdf:
+    get:
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: Claim draft PDF, content: { application/pdf: { schema: { type: string, format: binary } } } } }
+  /audit:
+    get:
+      parameters: [ { name: entity_id, in: query, required: true, schema: { type: string } } ]
+      responses: { '200': { description: Audit entries } }
+  /voice/sessions:
+    post:
+      x-service: voice
+      servers: [ { url: / } ]
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [language], properties: { language: { type: string }, receiving_session_id: { type: string, pattern: '^rcv_' } } } } } }
+      responses: { '201': { description: Voice session with transport/demo status } }
+  /voice/sessions/{id}/events:
+    get:
+      x-service: voice
+      servers: [ { url: / } ]
+      security: []
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: Server-Sent Event stream, content: { text/event-stream: { schema: { type: string } } } } }
+  /voice/sessions/{id}/text:
+    post:
+      x-service: voice
+      servers: [ { url: / } ]
+      security: []
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [text], properties: { text: { type: string }, language: { type: string } } } } } }
+      responses: { '202': { description: Routed typed command } }
+  /voice/sessions/{id}/language:
+    post:
+      x-service: voice
+      servers: [ { url: / } ]
+      security: []
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [language], properties: { language: { type: string } } } } } }
+      responses: { '200': { description: Language switched } }
+  /voice/sessions/{id}:
+    delete:
+      x-service: voice
+      servers: [ { url: / } ]
+      security: []
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '204': { description: Voice session ended } }
+  /voice/health:
+    get:
+      x-service: voice
+      servers: [ { url: / } ]
+      security: []
+      responses: { '200': { description: Provider configured booleans only } }
+components:
+  securitySchemes:
+    ShopId: { type: apiKey, in: header, name: X-Shop-Id }
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: string } }
+    IdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+  responses:
+    Error: { description: Standard error envelope, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
+    AmbiguousCustomer: { description: More than one customer matches, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' }, example: { error: { code: AMBIGUOUS_CUSTOMER, message: Two customers match ramesh, details: { candidates: [ { id: cus_61, name: Ramesh Kumar, locality: Anna Nagar }, { id: cus_62, name: Ramesh Babu, locality: T Nagar } ] } } } } } }
+  schemas:
+    ErrorEnvelope: { type: object, required: [error], properties: { error: { type: object, required: [code, message], properties: { code: { type: string }, message: { type: string }, details: { type: object, additionalProperties: true } } } } }
+    Config: { type: object, required: [demo_mode, providers, languages], properties: { demo_mode: { type: boolean }, providers: { type: object, additionalProperties: { type: boolean } }, languages: { type: array, items: { type: string } }, version: { type: string } } }
+    CustomerBalance: { type: object, required: [customer, balance_paise, entries], properties: { customer: { type: object, properties: { id: { type: string, pattern: '^cus_' }, name: { type: string }, locality: { type: string } } }, balance_paise: { type: integer }, as_of: { type: string, format: date-time }, breakdown: { type: object, additionalProperties: { type: integer } }, entries: { type: array, items: { $ref: '#/components/schemas/ProvenancedValue' } }, speak: { type: object, properties: { amount_rupees: { type: integer } } } } }
+    ProvenancedValue: { type: object, properties: { id: { type: string }, source: { type: string, enum: [voice, tap, import, extraction, system] }, utterance_id: { type: string, pattern: '^utt_' } } }
+    ImportPreview: { type: object, required: [import_id, kind], properties: { import_id: { type: string, pattern: '^imp_' }, kind: { type: string }, detected_columns: { type: array, items: { type: string } }, suggested_mapping: { type: object, additionalProperties: { type: string } }, preview_rows: { type: array, items: { type: object } }, issues: { type: array, items: { type: object } } } }
+    ImportConfirmation: { type: object, required: [import_id, status, committed_rows, source_document_id, idempotency_key, audit_id], properties: { import_id: { type: string, pattern: '^imp_' }, status: { const: confirmed }, committed_rows: { type: integer, minimum: 0 }, source_document_id: { type: string }, idempotency_key: { type: string, format: uuid }, audit_id: { type: string, pattern: '^aud_' } } }
+    AliasRequest: { type: object, required: [alias, source], properties: { alias: { type: string }, language: { type: string }, source: { const: owner_correction } } }
+    ProductResolution: { type: object, required: [query, candidates, decision], properties: { query: { type: string }, normalized: { type: string }, candidates: { type: array, items: { type: object, properties: { product_id: { type: string, pattern: '^prd_' }, name: { type: string }, score: { type: integer }, matched_alias: { type: string } } } }, decision: { type: string, enum: [AUTO, ASK, NO_MATCH] }, reason: { type: string }, thresholds: { type: object, properties: { auto_min: { type: integer, const: 90 }, min_gap: { type: integer, const: 10 }, ask_min: { type: integer, const: 70 } } } } }
+    Keyterms: { type: object, required: [keyterms, total_aliases, limit, max_term_chars], properties: { keyterms: { type: array, maxItems: 50, items: { type: string, maxLength: 64 } }, total_aliases: { type: integer }, limit: { const: 50 }, max_term_chars: { const: 64 }, ranking: { type: string } } }
+    ReceivingSession: { type: object, required: [id, shop_id, supplier, mode, status], properties: { id: { type: string, pattern: '^rcv_' }, shop_id: { type: string }, supplier: { type: object, required: [id, name], properties: { id: { type: string, pattern: '^sup_' }, name: { type: string } } }, po_id: { type: [string, 'null'], pattern: '^po_' }, mode: { type: string, enum: [three_way, invoice_vs_received] }, status: { type: string, enum: [open, proposed, closed, cancelled] }, source: { type: string, enum: [voice, tap, import, extraction, system] } } }
+    Document: { type: object, required: [id, kind, extraction_status, provider], properties: { id: { type: string, pattern: '^doc_' }, kind: { type: string }, sha256: { type: string }, extraction_status: { type: string }, provider: { type: string }, header: { type: object }, lines: { type: array, items: { type: object } }, arithmetic_ok: { type: boolean }, review_required: { type: array, items: { type: object } } } }
+    ReceivedRequest: { type: object, required: [items, source], properties: { items: { type: array, items: { type: object, required: [product_id, accepted_qty, damaged_qty], properties: { product_id: { type: string, pattern: '^prd_' }, accepted_qty: { type: integer }, damaged_qty: { type: integer } } } }, source: { type: string, enum: [voice, tap] }, utterance_id: { type: string, pattern: '^utt_' }, transcript: { type: string } } }
+    ReceivedResponse: { type: object, required: [session_id, recorded, status, readback], properties: { session_id: { type: string, pattern: '^rcv_' }, recorded: { type: integer }, status: { const: awaiting_confirmation }, readback: { type: array, items: { type: object } } } }
+    Reconciliation: { type: object, required: [session_id, mode, rows, totals, disclaimer], properties: { session_id: { type: string, pattern: '^rcv_' }, mode: { type: string, enum: [three_way, invoice_vs_received] }, rows: { type: array, items: { type: object } }, totals: { type: object, additionalProperties: { type: integer } }, disclaimer: { const: Potential discrepancies for owner review. Not proof of supplier liability. } } }
+    ClaimProposal: { type: object, required: [claim, pending_action], properties: { claim: { type: object, properties: { id: { type: string, pattern: '^clm_' }, status: { const: draft }, total_potential_paise: { type: integer } } }, pending_action: { type: object, properties: { id: { type: string, pattern: '^act_' }, kind: { const: approve_claim }, status: { const: pending }, readback: { type: string } } } } }
+    ActionConfirmation: { type: object, required: [action, claim, session, audit_id], properties: { action: { type: object, required: [id, status], properties: { id: { type: string, pattern: '^act_' }, status: { const: confirmed } } }, claim: { type: object, required: [id, status, pdf_url], properties: { id: { type: string, pattern: '^clm_' }, status: { const: approved }, pdf_url: { type: string } } }, session: { type: object, required: [id, status], properties: { id: { type: string, pattern: '^rcv_' }, status: { const: closed } } }, audit_id: { type: string, pattern: '^aud_' } } }
+    ActionDecision: { type: object, required: [via], properties: { via: { type: string, enum: [voice, tap] }, utterance_id: { type: string, pattern: '^utt_' }, transcript: { type: string } } }

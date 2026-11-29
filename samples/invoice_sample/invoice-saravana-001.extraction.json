@@ -1,0 +1,18 @@
+{
+  "id": "doc_01",
+  "kind": "invoice",
+  "sha256": "fixture-saravana-st-4471",
+  "extraction_status": "done",
+  "provider": "fixture",
+  "header": {
+    "supplier_name": {"value": "Saravana Traders", "confidence": 1.0, "source": {"page": 1, "bbox": [0.07, 0.10, 0.80, 0.18]}},
+    "invoice_no": {"value": "ST-4471", "confidence": 1.0, "source": {"page": 1, "bbox": [0.07, 0.19, 0.45, 0.24]}},
+    "date": {"value": "2026-11-28", "confidence": 1.0, "source": {"page": 1, "bbox": [0.46, 0.19, 0.75, 0.24]}}
+  },
+  "lines": [
+    {"line_no": 4, "raw_description": "Fortune Sunlite Oil 1 L", "product_id": "prd_07", "match_decision": "AUTO", "qty": {"value": 12, "confidence": 0.96}, "unit": "bottle", "rate_paise": {"value": 10000, "confidence": 0.91}, "amount_paise": {"value": 120000, "confidence": 0.93}, "source": {"page": 1, "bbox": [0.08, 0.39, 0.92, 0.47]}},
+    {"line_no": 6, "raw_description": "Surf Excel 1 kg", "product_id": "prd_12", "match_decision": "AUTO", "qty": {"value": 10, "confidence": 0.62}, "unit": "pack", "rate_paise": {"value": 10000, "confidence": 0.91}, "amount_paise": {"value": 100000, "confidence": 0.93}, "source": {"page": 1, "bbox": [0.08, 0.48, 0.92, 0.56]}}
+  ],
+  "arithmetic_ok": true,
+  "review_required": [{"line_no": 6, "field": "qty", "reason": "fixture demonstrates low-confidence clarification"}]
+}

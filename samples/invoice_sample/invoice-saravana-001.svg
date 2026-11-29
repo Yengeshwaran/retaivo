@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="600" viewBox="0 0 900 600">
+  <rect width="900" height="600" fill="#ffffff"/>
+  <rect x="35" y="30" width="830" height="540" fill="none" stroke="#17324d" stroke-width="3"/>
+  <text x="70" y="90" font-family="Arial" font-size="34" font-weight="bold" fill="#17324d">SARAVANA TRADERS - SYNTHETIC INVOICE</text>
+  <text x="70" y="130" font-family="Arial" font-size="20">Invoice: ST-4471   Date: 2026-11-28   Demo fixture only</text>
+  <line x1="70" y1="170" x2="830" y2="170" stroke="#17324d" stroke-width="2"/>
+  <text x="75" y="210" font-family="Arial" font-size="20">Line</text><text x="150" y="210" font-family="Arial" font-size="20">Item</text><text x="570" y="210" font-family="Arial" font-size="20">Qty</text><text x="650" y="210" font-family="Arial" font-size="20">Rate</text><text x="750" y="210" font-family="Arial" font-size="20">Amount</text>
+  <text x="75" y="260" font-family="Arial" font-size="20">4</text><text x="150" y="260" font-family="Arial" font-size="20">Fortune Sunlite Oil 1 L</text><text x="570" y="260" font-family="Arial" font-size="20">12</text><text x="650" y="260" font-family="Arial" font-size="20">100.00</text><text x="750" y="260" font-family="Arial" font-size="20">1200.00</text>
+  <text x="75" y="310" font-family="Arial" font-size="20">6</text><text x="150" y="310" font-family="Arial" font-size="20">Surf Excel 1 kg</text><text x="570" y="310" font-family="Arial" font-size="20">10</text><text x="650" y="310" font-family="Arial" font-size="20">100.00</text><text x="750" y="310" font-family="Arial" font-size="20">1000.00</text>
+  <line x1="70" y1="350" x2="830" y2="350" stroke="#17324d" stroke-width="2"/>
+  <text x="590" y="400" font-family="Arial" font-size="24" font-weight="bold">Total: 2200.00</text>
+  <text x="70" y="530" font-family="Arial" font-size="17" fill="#a61b1b">Synthetic sample - not a real supplier invoice.</text>
+</svg>

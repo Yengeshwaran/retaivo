@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RETAIVO voice SSE event",
+  "description": "One validated Server-Sent Event. Complete event examples are in contracts/examples/ui-events.json.",
+  "type": "object",
+  "required": ["id", "ts", "session_id", "type", "data"],
+  "properties": {
+    "id": {"type": "string", "pattern": "^evt_"},
+    "ts": {"type": "string", "format": "date-time"},
+    "session_id": {"type": "string", "pattern": "^vs_"},
+    "type": {"enum": ["state", "transcript_partial", "transcript_final", "assistant_text", "card", "confirmation_request", "clarification", "error", "metrics"]},
+    "data": {"type": "object"}
+  },
+  "allOf": [
+    {"if": {"properties": {"type": {"const": "state"}}}, "then": {"properties": {"data": {"required": ["state", "language"], "properties": {"state": {"enum": ["idle", "listening", "thinking", "speaking", "interrupted"]}, "language": {"type": "string"}}}}}},
+    {"if": {"properties": {"type": {"enum": ["transcript_partial", "transcript_final"]}}}, "then": {"properties": {"data": {"required": ["text", "utterance_id"], "properties": {"text": {"type": "string"}, "utterance_id": {"type": "string", "pattern": "^utt_"}, "detected_language": {"type": "string"}}}}}},
+    {"if": {"properties": {"type": {"const": "assistant_text"}}}, "then": {"properties": {"data": {"required": ["text", "speakable"], "properties": {"text": {"type": "string"}, "speakable": {"type": "string"}, "utterance_id": {"type": "string", "pattern": "^utt_"}}}}}},
+    {"if": {"properties": {"type": {"const": "card"}}}, "then": {"properties": {"data": {"required": ["card", "payload"], "properties": {"card": {"enum": ["customer_balance", "reconciliation", "claim_ready", "price_history"]}, "payload": {"type": "object"}}}}}},
+    {"if": {"properties": {"type": {"const": "confirmation_request"}}}, "then": {"properties": {"data": {"required": ["action_id", "readback", "expires_in_s"], "properties": {"action_id": {"type": "string", "pattern": "^act_"}, "readback": {"type": "string"}, "expires_in_s": {"const": 60}}}}}},
+    {"if": {"properties": {"type": {"const": "clarification"}}}, "then": {"properties": {"data": {"required": ["slot", "options"], "properties": {"slot": {"enum": ["customer", "product", "supplier"]}, "options": {"type": "array"}}}}}},
+    {"if": {"properties": {"type": {"const": "metrics"}}}, "then": {"properties": {"data": {"required": ["speech_end_to_first_audio_ms", "stt_ms", "tool_ms", "tts_first_byte_ms"], "properties": {"speech_end_to_first_audio_ms": {"type": "integer"}, "stt_ms": {"type": "integer"}, "tool_ms": {"type": "integer"}, "llm_ms": {"type": "integer"}, "tts_first_byte_ms": {"type": "integer"}}}}}}
+    ,{"if": {"properties": {"type": {"const": "error"}}}, "then": {"properties": {"data": {"required": ["code", "message", "recoverable"], "properties": {"code": {"type": "string"}, "message": {"type": "string"}, "recoverable": {"type": "boolean"}}}}}}
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "query": "fortune oil",
+  "normalized": "fortune oil",
+  "candidates": [
+    {"product_id": "prd_07", "name": "Fortune Sunlite Refined Oil 1 L", "score": 93, "matched_alias": "fortune oil"},
+    {"product_id": "prd_08", "name": "Fortune Sunlite Refined Oil 5 L", "score": 84, "matched_alias": "fortune oil"}
+  ],
+  "decision": "ASK",
+  "reason": "top-2 gap 9 < 10",
+  "thresholds": {"auto_min": 90, "min_gap": 10, "ask_min": 70}
+}

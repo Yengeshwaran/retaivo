@@ -1,0 +1,12 @@
+{
+  "error": {
+    "code": "AMBIGUOUS_CUSTOMER",
+    "message": "Two customers match 'ramesh'.",
+    "details": {
+      "candidates": [
+        {"id": "cus_61", "name": "Ramesh Kumar", "locality": "Anna Nagar"},
+        {"id": "cus_62", "name": "Ramesh Babu", "locality": "T Nagar"}
+      ]
+    }
+  }
+}

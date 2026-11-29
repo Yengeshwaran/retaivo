@@ -1,0 +1,9 @@
+{
+  "request": {"via": "voice", "utterance_id": "utt_0036", "transcript": "haan approve"},
+  "response": {
+    "action": {"id": "act_01", "status": "confirmed"},
+    "claim": {"id": "clm_01", "status": "approved", "pdf_url": "/api/v1/claims/clm_01/pdf"},
+    "session": {"id": "rcv_01", "status": "closed"},
+    "audit_id": "aud_09"
+  }
+}

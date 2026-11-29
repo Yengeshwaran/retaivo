@@ -1,0 +1,10 @@
+[
+  {"language": "en-IN", "text": "How much does Ramesh Kumar owe?", "intent": "customer_balance", "customer_id": "cus_61"},
+  {"language": "hi-IN", "text": "रमेश कुमार का कितना बकाया है?", "intent": "customer_balance", "customer_id": "cus_61"},
+  {"language": "ta-IN", "text": "ரமேஷ் குமார் எவ்வளவு பாக்கி?", "intent": "customer_balance", "customer_id": "cus_61"},
+  {"language": "te-IN", "text": "రమేష్ కుమార్ ఎంత బాకీ ఉంది?", "intent": "customer_balance", "customer_id": "cus_61"},
+  {"language": "kn-IN", "text": "ರಮೇಶ್ ಕುಮಾರ್ ಎಷ್ಟು ಬಾಕಿ ಇದೆ?", "intent": "customer_balance", "customer_id": "cus_61"},
+  {"language": "en-IN", "text": "Start Saravana delivery", "intent": "start_receiving", "supplier_id": "sup_01"},
+  {"language": "en-IN", "text": "Fortune oil 10 received, detergent 8 good 2 damaged", "intent": "record_received", "session_id": "rcv_01"},
+  {"language": "hi-IN", "text": "हाँ, दावा ड्राफ्ट मंजूर करें", "intent": "confirm", "pending_action_id": "act_01"}
+]

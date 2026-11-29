@@ -1,0 +1,12 @@
+{
+  "import_id": "imp_01",
+  "kind": "customers",
+  "filename": "shop-customers.xlsx",
+  "sheet": "Customers",
+  "row_count": 2,
+  "detected_columns": ["Name", "Mobile", "Pending", "Last date"],
+  "suggested_mapping": {"Name": "customer.name", "Pending": "ledger.opening_balance_paise", "Mobile": "customer.phone"},
+  "unmapped": ["Last date"],
+  "preview_rows": [{"row": 2, "values": {"Name": "Ramesh Kumar", "Pending": "500"}, "issues": []}],
+  "issues": [{"row": 17, "code": "DUPLICATE_NAME", "message": "Ramesh appears twice; confirmation must preserve both records."}]
+}

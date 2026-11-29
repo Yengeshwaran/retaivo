@@ -1,0 +1,7 @@
+{
+  "session_id": "vs_01",
+  "transport": "none",
+  "connect": null,
+  "demo_mode": true,
+  "providers": {"stt": false, "tts": false, "llm": false}
+}

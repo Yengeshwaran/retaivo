@@ -1,0 +1,9 @@
+{
+  "id": "rcv_01",
+  "shop_id": "shop_demo",
+  "supplier": {"id": "sup_01", "name": "Saravana Traders"},
+  "po_id": "po_01",
+  "mode": "three_way",
+  "status": "open",
+  "source": "voice"
+}

@@ -1,0 +1,6 @@
+{
+  "items": [{"product_id": "prd_07", "accepted_qty": 10, "damaged_qty": 0}, {"product_id": "prd_12", "accepted_qty": 8, "damaged_qty": 2}],
+  "source": "voice",
+  "utterance_id": "utt_0031",
+  "transcript": "fortune oil 10 received, detergent 8 good 2 damaged"
+}

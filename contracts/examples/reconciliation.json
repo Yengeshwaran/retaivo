@@ -1,0 +1,8 @@
+{
+  "session_id": "rcv_01",
+  "mode": "three_way",
+  "reference": {"po_id": "po_01", "history": "owner_approved"},
+  "rows": [{"product_id": "prd_07", "name": "Fortune Sunlite Refined Oil 1 L", "po_qty": 12, "invoice_qty": 12, "accepted_qty": 10, "damaged_qty": 0, "flags": ["POTENTIAL_SHORTAGE"], "shortage_qty": 2, "invoice_rate_paise": 10000, "reference_rate_paise": 9600, "rate_variance_paise": 400, "potential_value_paise": 20000, "formula": "(12-10) x 10000", "sources": {"po": "po_01#2", "invoice": "doc_01#line4", "received": "utt_0031"}}],
+  "totals": {"potential_shortage_paise": 20000, "potential_damage_paise": 20000, "potential_rate_variance_paise": 4800},
+  "disclaimer": "Potential discrepancies for owner review. Not proof of supplier liability."
+}
