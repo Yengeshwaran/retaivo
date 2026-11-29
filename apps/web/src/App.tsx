@@ -1,11 +1,12 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import "./App.css";
 import { formatPaiseToRupees } from "./lib/format";
 
 interface ConfigResponse {
   demo_mode: boolean;
   providers: Record<string, boolean>;
   languages: string[];
-  default_language?: string;
   version?: string;
 }
 
@@ -29,63 +30,126 @@ interface VoiceEventEnvelope {
   data: Record<string, unknown>;
 }
 
+interface CorrelatedVoiceEvent {
+  event: VoiceEventEnvelope;
+  utteranceId: string;
+}
+
 const LANGUAGES = [
   { code: "en-IN", label: "English" },
   { code: "hi-IN", label: "हिन्दी" },
   { code: "ta-IN", label: "தமிழ்" },
   { code: "te-IN", label: "తెలుగు" },
   { code: "kn-IN", label: "ಕನ್ನಡ" },
-];
+] as const;
+
+type LanguageCode = (typeof LANGUAGES)[number]["code"];
 
 export default function App() {
   const [config, setConfig] = useState<ConfigResponse | null>(null);
-  const [language, setLanguage] = useState<string>("ta-IN");
+  const [language, setLanguage] = useState<LanguageCode | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
-  const [command, setCommand] = useState<string>("How much does Ramesh owe?");
-  const [assistantText, setAssistantText] = useState<string>("");
+  const [command, setCommand] = useState("");
+  const [assistantText, setAssistantText] = useState("");
   const [balanceCard, setBalanceCard] = useState<CustomerBalancePayload | null>(null);
   const [clarifications, setClarifications] = useState<ClarificationOption[]>([]);
-  const [showDevPanel, setShowDevPanel] = useState<boolean>(false);
+  const [showDevPanel, setShowDevPanel] = useState(false);
   const [events, setEvents] = useState<VoiceEventEnvelope[]>([]);
-  const [statusNote, setStatusNote] = useState<string>("Ready");
+  const [statusNote, setStatusNote] = useState("Loading configuration...");
+  const [errorMessage, setErrorMessage] = useState("");
+  const [isSending, setIsSending] = useState(false);
+  const activeUtteranceIdRef = useRef<string | null>(null);
+  const streamUtteranceIdRef = useRef<string | null>(null);
+  const pendingCommandEventsRef = useRef<CorrelatedVoiceEvent[]>([]);
+  const processedEventIdsRef = useRef(new Set<string>());
+  const processedEventOrderRef = useRef<string[]>([]);
+  const commandInFlightRef = useRef(false);
 
   useEffect(() => {
+    let active = true;
+
     fetch("/api/v1/config")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: ConfigResponse | null) => {
-        if (data) {
-          setConfig(data);
-          if (data.default_language) setLanguage(data.default_language);
-        }
+      .then((res) => {
+        if (!res.ok) throw new Error(`Configuration request failed (${res.status}).`);
+        return res.json() as Promise<ConfigResponse>;
       })
-      .catch(() => {
-        setConfig({
-          demo_mode: true,
-          providers: { sarvam_stt: false, sarvam_tts: false, sarvam_doc_ai: false },
-          languages: LANGUAGES.map((l) => l.code),
-        });
+      .then((data) => {
+        if (!active) return;
+        setConfig(data);
+        setStatusNote("Ready");
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setConfig(null);
+        setStatusNote("Configuration unavailable");
+        setErrorMessage(error instanceof Error ? error.message : "Could not load configuration.");
       });
+
+    return () => {
+      active = false;
+    };
   }, []);
+
+  function applyCommandEvent(evt: VoiceEventEnvelope) {
+    if (evt.type === "assistant_text" && typeof evt.data.text === "string") {
+      setAssistantText(evt.data.text);
+    } else if (evt.type === "card" && evt.data.card === "customer_balance") {
+      setBalanceCard(evt.data.payload as CustomerBalancePayload);
+      setClarifications([]);
+    } else if (evt.type === "clarification" && Array.isArray(evt.data.options)) {
+      setClarifications(evt.data.options as ClarificationOption[]);
+    }
+  }
+
+  function applyOrQueueCommandEvent(evt: VoiceEventEnvelope, utteranceId: string) {
+    if (activeUtteranceIdRef.current === utteranceId) {
+      applyCommandEvent(evt);
+    } else if (activeUtteranceIdRef.current === null) {
+      const pending = pendingCommandEventsRef.current;
+      pending.push({ event: evt, utteranceId });
+      if (pending.length > 100) pending.shift();
+    }
+  }
 
   useEffect(() => {
     if (!sessionId) return;
     const es = new EventSource(`/voice/sessions/${sessionId}/events`);
+    const handleOpen = () => {
+      streamUtteranceIdRef.current = null;
+    };
     const handleEvent = (raw: MessageEvent<string>) => {
       try {
         const evt = JSON.parse(raw.data) as VoiceEventEnvelope;
-        setEvents((prev) => [evt, ...prev].slice(0, 20));
-        if (evt.type === "assistant_text" && typeof evt.data.text === "string") {
-          setAssistantText(evt.data.text);
-        } else if (evt.type === "card" && evt.data.card === "customer_balance") {
-          setBalanceCard(evt.data.payload as CustomerBalancePayload);
-          setClarifications([]);
-        } else if (evt.type === "clarification" && Array.isArray(evt.data.options)) {
-          setClarifications(evt.data.options as ClarificationOption[]);
+        if (evt.session_id !== sessionId) return;
+
+        if (evt.type === "transcript_final") {
+          streamUtteranceIdRef.current =
+            typeof evt.data.utterance_id === "string" ? evt.data.utterance_id : null;
         }
+
+        if (processedEventIdsRef.current.has(evt.id)) return;
+        processedEventIdsRef.current.add(evt.id);
+        processedEventOrderRef.current.push(evt.id);
+        if (processedEventOrderRef.current.length > 500) {
+          const oldestId = processedEventOrderRef.current.shift();
+          if (oldestId) processedEventIdsRef.current.delete(oldestId);
+        }
+        setEvents((prev) => [evt, ...prev].slice(0, 20));
+
+        const utteranceId =
+          evt.type === "assistant_text"
+            ? typeof evt.data.utterance_id === "string"
+              ? evt.data.utterance_id
+              : null
+            : evt.type === "card" || evt.type === "clarification"
+              ? streamUtteranceIdRef.current
+              : null;
+        if (utteranceId) applyOrQueueCommandEvent(evt, utteranceId);
       } catch {
-        // ignore malformed keepalive payloads
+        // Ignore malformed keepalive payloads.
       }
     };
+    es.addEventListener("open", handleOpen);
     const types = [
       "state",
       "transcript_partial",
@@ -97,45 +161,100 @@ export default function App() {
       "metrics",
       "error",
     ];
-    types.forEach((t) => es.addEventListener(t, handleEvent));
+    types.forEach((type) => es.addEventListener(type, handleEvent));
     return () => {
+      es.removeEventListener("open", handleOpen);
       es.close();
     };
   }, [sessionId]);
 
-  async function ensureSession(selectedLanguage: string): Promise<string> {
+  async function ensureSession(selectedLanguage: LanguageCode): Promise<string> {
     if (sessionId) return sessionId;
+
     const res = await fetch("/voice/sessions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ language: selectedLanguage }),
     });
-    const data = (await res.json()) as { session_id: string };
+    if (!res.ok) throw new Error(`Voice session request failed (${res.status}).`);
+
+    const data = (await res.json()) as { session_id?: unknown };
+    if (typeof data.session_id !== "string") {
+      throw new Error("Voice session response did not include a session ID.");
+    }
+
     setSessionId(data.session_id);
     return data.session_id;
   }
 
-  async function handleLanguageSelect(code: string) {
+  async function handleLanguageSelect(code: LanguageCode) {
     setLanguage(code);
-    if (sessionId) {
-      await fetch(`/voice/sessions/${sessionId}/language`, {
+    setErrorMessage("");
+
+    if (!sessionId) return;
+
+    setIsSending(true);
+    setStatusNote("Switching language...");
+    try {
+      const res = await fetch(`/voice/sessions/${sessionId}/language`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ language: code }),
       });
+      if (!res.ok) throw new Error(`Language switch failed (${res.status}).`);
+      setStatusNote("Ready");
+    } catch (error) {
+      setStatusNote("Language switch failed");
+      setErrorMessage(error instanceof Error ? error.message : "Could not switch language.");
+    } finally {
+      setIsSending(false);
     }
   }
 
   async function sendTypedCommand(textToSend: string) {
-    if (!textToSend.trim()) return;
-    setStatusNote("Routing command...");
-    const activeId = await ensureSession(language);
-    await fetch(`/voice/sessions/${activeId}/text`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: textToSend, language }),
+    if (!language || !textToSend.trim() || commandInFlightRef.current) return;
+
+    commandInFlightRef.current = true;
+    activeUtteranceIdRef.current = null;
+    streamUtteranceIdRef.current = null;
+    pendingCommandEventsRef.current = [];
+    flushSync(() => {
+      setAssistantText("");
+      setBalanceCard(null);
+      setClarifications([]);
     });
-    setStatusNote("Response received");
+    setIsSending(true);
+    setStatusNote("Routing command...");
+    setErrorMessage("");
+    try {
+      const activeId = await ensureSession(language);
+      const res = await fetch(`/voice/sessions/${activeId}/text`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: textToSend, language }),
+      });
+      if (!res.ok) throw new Error(`Command request failed (${res.status}).`);
+      const data = (await res.json()) as { utterance_id?: unknown };
+      if (typeof data.utterance_id !== "string" || !data.utterance_id) {
+        throw new Error("Command response did not include an utterance ID.");
+      }
+
+      activeUtteranceIdRef.current = data.utterance_id;
+      const pendingEvents = pendingCommandEventsRef.current;
+      pendingCommandEventsRef.current = [];
+      pendingEvents.forEach(({ event, utteranceId }) => {
+        if (utteranceId === data.utterance_id) applyCommandEvent(event);
+      });
+      setStatusNote("Response received");
+    } catch (error) {
+      activeUtteranceIdRef.current = null;
+      pendingCommandEventsRef.current = [];
+      setStatusNote("Command failed");
+      setErrorMessage(error instanceof Error ? error.message : "Could not send command.");
+    } finally {
+      commandInFlightRef.current = false;
+      setIsSending(false);
+    }
   }
 
   async function onSubmit(e: FormEvent) {
@@ -143,146 +262,154 @@ export default function App() {
     await sendTypedCommand(command);
   }
 
-  const isDemoMode = config ? config.demo_mode : true;
+  const isDemoMode = config?.demo_mode === true;
+  const modeLabel = config
+    ? isDemoMode
+      ? "DEMO MODE"
+      : "LIVE MODE"
+    : errorMessage
+      ? "CONFIG UNAVAILABLE"
+      : "CONNECTING";
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white px-4 py-3">
-        <div className="mx-auto flex max-w-md items-center justify-between gap-2">
-          <div>
-            <h1 className="text-lg font-bold text-slate-900">Retaivo</h1>
-            <p className="text-xs text-slate-600">Sri Murugan Stores · Demo Shop</p>
-          </div>
-          <div className="flex items-center gap-2">
-            {isDemoMode && (
-              <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900">
-                DEMO MODE
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={() => setShowDevPanel((v) => !v)}
-              className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700"
-            >
-              Dev
-            </button>
-          </div>
+    <main className="app-shell">
+      <header className="topbar">
+        <div>
+          <p className="brand">RETAIVO</p>
+          <p className="subtitle">Sri Murugan Stores · Demo Shop</p>
         </div>
+        <span className={`mode-badge${isDemoMode ? " demo" : ""}`} role="status">
+          {modeLabel}
+        </span>
       </header>
 
-      <main className="mx-auto flex max-w-md flex-col gap-4 p-4">
-        <section aria-label="Language selection" className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Language (5 equal options)
-          </p>
-          <div className="grid grid-cols-5 gap-1.5">
-            {LANGUAGES.map((lang) => (
-              <button
-                key={lang.code}
-                type="button"
-                onClick={() => handleLanguageSelect(lang.code)}
-                className={`min-h-11 rounded-lg px-1 py-2 text-xs font-semibold transition ${
-                  language === lang.code
-                    ? "bg-slate-900 text-white"
-                    : "bg-slate-100 text-slate-800 hover:bg-slate-200"
-                }`}
-              >
-                {lang.label}
-              </button>
-            ))}
-          </div>
-        </section>
-
-        <section className="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
-          <div className="mb-3 flex items-center justify-between">
-            <span className="text-sm font-semibold text-slate-900">Typed / Voice Console</span>
-            <span className="text-xs text-slate-500">{statusNote}</span>
-          </div>
-
-          <form onSubmit={onSubmit} className="flex flex-col gap-2">
-            <input
-              type="text"
-              value={command}
-              onChange={(e) => setCommand(e.target.value)}
-              placeholder="Ask customer balance or start delivery..."
-              className="min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
-            />
+      <section className="language-panel" aria-labelledby="language-title">
+        <h1 id="language-title">Choose your language</h1>
+        <div className="language-grid" role="radiogroup" aria-label="Languages">
+          {LANGUAGES.map((item) => (
             <button
-              type="submit"
-              className="min-h-11 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
+              key={item.code}
+              type="button"
+              role="radio"
+              aria-checked={language === item.code}
+              className={language === item.code ? "language-button selected" : "language-button"}
+              onClick={() => handleLanguageSelect(item.code)}
             >
-              Send command
+              {item.label}
             </button>
-          </form>
+          ))}
+        </div>
+      </section>
 
-          {assistantText && (
-            <div className="mt-3 rounded-lg bg-slate-100 p-3 text-sm text-slate-900">
-              {assistantText}
-            </div>
-          )}
+      <section className="voice-console" aria-label="Voice console">
+        <button
+          className="mic-button"
+          type="button"
+          aria-label="Microphone unavailable"
+          disabled
+        >
+          MIC
+        </button>
+        <p className="voice-status">Microphone input is unavailable; use the typed command below.</p>
+      </section>
 
-          {clarifications.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {clarifications.map((opt) => (
+      <section className="typed-fallback" aria-label="Typed command">
+        <label htmlFor="typed-command">Type a command</label>
+        <form
+          className="typed-row"
+          onSubmit={(event) => {
+            void onSubmit(event);
+          }}
+        >
+          <input
+            id="typed-command"
+            type="text"
+            value={command}
+            onChange={(event) => setCommand(event.target.value)}
+            placeholder="Example: Ramesh balance"
+          />
+          <button type="submit" disabled={!language || !command.trim() || isSending}>
+            {isSending ? "Sending…" : "Send"}
+          </button>
+        </form>
+        <p className={`status-note${errorMessage ? " error" : ""}`} role={errorMessage ? "alert" : "status"}>
+          {errorMessage || statusNote}
+        </p>
+
+        {assistantText && (
+          <div className="assistant-response" aria-live="polite">
+            {assistantText}
+          </div>
+        )}
+
+        {clarifications.length > 0 && (
+          <div className="clarification-panel">
+            <p>Which customer did you mean?</p>
+            <div className="clarification-options">
+              {clarifications.map((option) => (
                 <button
-                  key={opt.id}
+                  key={option.id}
                   type="button"
-                  onClick={() => sendTypedCommand(`How much does ${opt.label.split(",")[0]} owe?`)}
-                  className="min-h-10 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+                  className="clarification-button"
+                  disabled={!language || isSending}
+                  onClick={() => {
+                    void sendTypedCommand(`How much does ${option.label.split(",")[0]} owe?`);
+                  }}
                 >
-                  {opt.label}
+                  {option.label}
                 </button>
               ))}
             </div>
+          </div>
+        )}
+      </section>
+
+      {balanceCard && (
+        <section className="balance-card" aria-label="Customer balance">
+          <div className="balance-header">
+            <div>
+              <h2>{balanceCard.customer.name}</h2>
+              <p>{balanceCard.customer.locality}</p>
+            </div>
+            <p className="balance-amount">{formatPaiseToRupees(balanceCard.balance_paise)}</p>
+          </div>
+          {balanceCard.entries && balanceCard.entries.length > 0 && (
+            <ul className="balance-entries">
+              {balanceCard.entries.map((entry) => (
+                <li key={entry.id}>
+                  <span>{entry.kind} · {entry.ref || entry.ts}</span>
+                  <span>{formatPaiseToRupees(entry.amount_paise)}</span>
+                </li>
+              ))}
+            </ul>
           )}
         </section>
+      )}
 
-        {balanceCard && (
-          <section className="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
-            <div className="flex items-baseline justify-between">
-              <div>
-                <h2 className="text-base font-bold text-slate-900">{balanceCard.customer.name}</h2>
-                <p className="text-xs text-slate-500">{balanceCard.customer.locality}</p>
-              </div>
-              <p className="text-xl font-bold text-slate-900">
-                {formatPaiseToRupees(balanceCard.balance_paise)}
-              </p>
-            </div>
-            {balanceCard.entries && balanceCard.entries.length > 0 && (
-              <ul className="mt-3 divide-y divide-slate-100 text-xs">
-                {balanceCard.entries.map((entry) => (
-                  <li key={entry.id} className="flex items-center justify-between py-1.5">
-                    <span className="text-slate-700">
-                      {entry.kind} · {entry.ref || entry.ts}
-                    </span>
-                    <span className="font-semibold text-slate-900">
-                      {formatPaiseToRupees(entry.amount_paise)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        )}
-
+      <section className="developer-section">
+        <button
+          type="button"
+          className="developer-toggle"
+          aria-expanded={showDevPanel}
+          onClick={() => setShowDevPanel((visible) => !visible)}
+        >
+          Developer panel {showDevPanel ? "−" : "+"}
+        </button>
         {showDevPanel && (
-          <section className="rounded-xl bg-slate-900 p-3 text-xs text-slate-100">
-            <p className="font-semibold">Developer Panel</p>
-            <p className="mt-1 text-slate-300">Session: {sessionId ?? "not started"}</p>
-            <p className="text-slate-300">
-              Providers: {JSON.stringify(config?.providers ?? {})}
-            </p>
-            <div className="mt-2 max-h-40 overflow-y-auto space-y-1 font-mono text-[11px]">
-              {events.map((evt) => (
-                <div key={evt.id} className="truncate text-emerald-300">
-                  [{evt.type}] {JSON.stringify(evt.data)}
+          <div className="developer-panel">
+            <p>Session: {sessionId ?? "not started"}</p>
+            <p>Providers: {JSON.stringify(config?.providers ?? {})}</p>
+            <p>Voice transport: unavailable</p>
+            <div className="event-log" aria-label="Voice event log">
+              {events.map((event) => (
+                <div key={event.id} className="event-log-entry">
+                  [{event.type}] {JSON.stringify(event.data)}
                 </div>
               ))}
             </div>
-          </section>
+          </div>
         )}
-      </main>
-    </div>
+      </section>
+    </main>
   );
 }
-
