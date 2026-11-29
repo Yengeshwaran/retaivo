@@ -1,22 +1,72 @@
-# Legacy compatibility scaffold. It is PostgreSQL-only and is not the agreed
-# SQLite Round 2 stack. See docs/architecture.md before changing or replacing it.
+# RETAIVO Round 2 stack: one public port (8080), zero-key demo startup (DEMO_MODE=auto).
+# Preserved legacy PostgreSQL Compose is in infra/docker-compose.postgres.yml.
 services:
-  db:
-    image: postgres:16-alpine
+  api:
+    build:
+      context: ./services/api
+      dockerfile: Dockerfile
+    expose:
+      - "8000"
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-retaivo}
-      POSTGRES_USER: ${POSTGRES_USER:-retaivo}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env or your environment}
-    ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      DEMO_MODE: ${DEMO_MODE:-auto}
+      DEFAULT_LANGUAGE: ${DEFAULT_LANGUAGE:-ta-IN}
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      CARTESIA_API_KEY: ${CARTESIA_API_KEY:-}
+      SHOP_ID: ${SHOP_ID:-shop_demo}
+      DATA_DIR: /data
+      SAMPLES_DIR: /app/samples
+      DATABASE_URL: sqlite:////data/retaivo.db
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - ./data:/data
+      - ./samples:/app/samples:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 10s
+    restart: unless-stopped
 
-volumes:
-  postgres_data:
+  voice:
+    build:
+      context: ./services/voice
+      dockerfile: Dockerfile
+    expose:
+      - "7860"
+    environment:
+      DEMO_MODE: ${DEMO_MODE:-auto}
+      DEFAULT_LANGUAGE: ${DEFAULT_LANGUAGE:-ta-IN}
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      CARTESIA_API_KEY: ${CARTESIA_API_KEY:-}
+      ICE_SERVERS: ${ICE_SERVERS:-}
+      API_BASE_URL: http://api:8000
+      SHOP_ID: ${SHOP_ID:-shop_demo}
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:7860/voice/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+    ports:
+      - "8080:80"
+    depends_on:
+      api:
+        condition: service_healthy
+      voice:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:80/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    restart: unless-stopped

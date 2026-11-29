@@ -1,0 +1,8 @@
+customer_balance: "{name} पर {amount} बाकी हैं।"
+customer_ambiguous: "{options}?"
+customer_not_found: "ग्राहक नहीं मिला। कृपया नाम दोहराएँ।"
+help: "ग्राहक का बाकी पूछें या डिलीवरी शुरू करें।"
+stopped: "रोक दिया गया।"
+fallback_error: "दुकान का डेटा अभी उपलब्ध नहीं है। फिर कोशिश करें।"
+unrecognized: "मैं समझ नहीं पाया। ग्राहक का बाकी पूछें या डिलीवरी शुरू करें।"
+

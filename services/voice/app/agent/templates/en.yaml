@@ -1,0 +1,8 @@
+customer_balance: "{name} owes {amount}."
+customer_ambiguous: "{options}?"
+customer_not_found: "I could not find that customer. Please repeat the name."
+help: "Ask for a customer balance, start receiving, or check discrepancies."
+stopped: "Playback stopped."
+fallback_error: "I could not reach the shop data. Try again."
+unrecognized: "I did not catch that. Ask for a customer balance or say start delivery."
+

@@ -1,0 +1,8 @@
+customer_balance: "{name} {amount} ಬಾಕಿ ಇದ್ದಾರೆ."
+customer_ambiguous: "{options}?"
+customer_not_found: "ಗ್ರಾಹಕರು ಸಿಗಲಿಲ್ಲ. ಹೆಸರನ್ನು ಮತ್ತೆ ಹೇಳಿ."
+help: "ಗ್ರಾಹಕರ ಬಾಕಿ ಕೇಳಿ ಅಥವಾ ಡೆಲಿವರಿ ಪ್ರಾರಂಭಿಸಿ."
+stopped: "ನಿಲ್ಲಿಸಲಾಗಿದೆ."
+fallback_error: "ಅಂಗಡಿ ಡೇಟಾ ಸಿಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
+unrecognized: "ಅರ್ಥವಾಗಲಿಲ್ಲ. ಗ್ರಾಹಕರ ಬಾಕಿ ಅಥವಾ ಡೆಲಿವರಿ ಬಗ್ಗೆ ಕೇಳಿ."
+
