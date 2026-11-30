@@ -1,0 +1,18 @@
+{
+  "type": "ready",
+  "protocol": "retaivo.pcm16.v1",
+  "input": {
+    "encoding": "pcm_s16le",
+    "sample_rate_hz": 16000,
+    "channels": 1,
+    "frame_duration_ms": 20,
+    "frame_samples": 320,
+    "frame_bytes": 640
+  },
+  "output": {
+    "encoding": "pcm_s16le",
+    "sample_rate_hz": 24000,
+    "channels": 1,
+    "framing": "one-websocket-binary-message-per-pipecat-audio-frame"
+  }
+}

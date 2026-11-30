@@ -4,6 +4,33 @@ import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import type { Pcm16VoiceClientCallbacks } from "./lib/pcm16VoiceClient";
+
+const voiceClientStart = vi.fn();
+const voiceClientStop = vi.fn();
+let voiceClientCallbacks: Pcm16VoiceClientCallbacks | null = null;
+let allVoiceClientCallbacks: Pcm16VoiceClientCallbacks[] = [];
+
+vi.mock("./lib/pcm16VoiceClient", () => ({
+  Pcm16VoiceClient: class {
+    private readonly callbacks: Pcm16VoiceClientCallbacks;
+
+    constructor(callbacks: Pcm16VoiceClientCallbacks) {
+      this.callbacks = callbacks;
+      voiceClientCallbacks = callbacks;
+      allVoiceClientCallbacks.push(callbacks);
+    }
+
+    async start(path: string) {
+      voiceClientStart(path);
+      this.callbacks.onCaptureStarted();
+    }
+
+    stop() {
+      voiceClientStop();
+    }
+  },
+}));
 
 interface TestVoiceEvent {
   id: string;
@@ -58,6 +85,8 @@ class MockEventSource {
 
 let textResponseQueue: Array<Promise<MockResponse>> = [];
 let generatedUtteranceId = 0;
+let voiceHealthData: unknown;
+let voiceSessionData: unknown;
 
 const fetchMock = vi.fn(
   async (_input: RequestInfo | URL, _init?: RequestInit): Promise<MockResponse> => ({
@@ -75,6 +104,17 @@ describe("frontend integration", () => {
     MockEventSource.instances = [];
     textResponseQueue = [];
     generatedUtteranceId = 0;
+    voiceClientCallbacks = null;
+    allVoiceClientCallbacks = [];
+    voiceClientStart.mockClear();
+    voiceClientStop.mockClear();
+    voiceHealthData = {
+      status: "ok",
+      demo_mode: true,
+      transport: "none",
+      providers: { sarvam_stt: false, sarvam_tts: false },
+    };
+    voiceSessionData = { session_id: "vs_test" };
     fetchMock.mockClear();
     fetchMock.mockImplementation(async (input: RequestInfo | URL, _init?: RequestInit) => {
       const path = String(input);
@@ -88,10 +128,61 @@ describe("frontend integration", () => {
           }),
         };
       }
-      if (path === "/voice/sessions") {
-        return { ok: true, json: async () => ({ session_id: "vs_test" }) };
+      if (path === "/api/v1/suppliers") {
+        return {
+          ok: true,
+          json: async () => ({
+            shop_id: "shop_demo",
+            suppliers: [
+              {
+                id: "sup_01",
+                name: "Saravana Traders",
+                aliases: ["Saravana", "Saravana delivery", "சரவணா டிரேடர்ஸ்"],
+              },
+              {
+                id: "sup_02",
+                name: "Kaveri Agencies",
+                aliases: ["Kaveri", "Kaveri wholesale"],
+              },
+            ],
+          }),
+        };
       }
-      if (path === "/voice/sessions/vs_test/text") {
+      if (path === "/api/v1/products") {
+        return {
+          ok: true,
+          json: async () => ({
+            shop_id: "shop_demo",
+            products: [
+              {
+                id: "prd_07",
+                canonical_name: "Fortune Sunlite Refined Oil 1 L",
+                brand: "Fortune",
+                pack_size: "1 L",
+                unit: "bottle",
+                mrp_paise: 11000,
+                aliases: ["fortune oil", "ஃபார்ச்சூன் ஆயில்"],
+              },
+              {
+                id: "prd_12",
+                canonical_name: "Surf Excel 1 kg",
+                brand: "Surf Excel",
+                pack_size: "1 kg",
+                unit: "pack",
+                mrp_paise: 12000,
+                aliases: ["surf detergent", "சர்ஃப் எக்செல்"],
+              },
+            ],
+          }),
+        };
+      }
+      if (path === "/voice/health") {
+        return { ok: true, json: async () => voiceHealthData };
+      }
+      if (path === "/voice/sessions") {
+        return { ok: true, json: async () => voiceSessionData };
+      }
+      if (path === "/voice/sessions/vs_test/text" || path === "/voice/sessions/vs_live/text") {
         const response = textResponseQueue.shift();
         if (response) return response;
         generatedUtteranceId += 1;
@@ -139,6 +230,247 @@ describe("frontend integration", () => {
     expect(sendButton.disabled).toBe(false);
     expect(container.textContent).toContain("LIVE MODE");
     expect(container.textContent).not.toContain("DEMO MODE");
+  });
+
+  it("shows a voice-first workspace without implying unavailable features are live", () => {
+    expect(container.querySelector(".mic-button")?.hasAttribute("disabled")).toBe(true);
+    expect(container.textContent).toContain("Voice input is unavailable");
+    expect(container.textContent).toContain("Live transcript");
+    expect(container.textContent).toContain("Frontend workflow is not integrated yet");
+    expect(container.textContent).not.toContain("12 items received");
+    expect(findButton("Overview")).toBeTruthy();
+    expect(findButton("Receiving")).toBeTruthy();
+    expect(findButton("Claims")).toBeTruthy();
+    expect(findButton("Voice Assistant").getAttribute("aria-label")).toBe("Voice Assistant");
+  });
+
+  it("enables live microphone control only after health and explicit language selection", async () => {
+    await act(async () => {
+      root.unmount();
+    });
+
+    voiceHealthData = {
+      status: "ok",
+      demo_mode: false,
+      transport: "websocket",
+      providers: { sarvam_stt: true, sarvam_tts: true },
+    };
+    voiceSessionData = {
+      session_id: "vs_live",
+      transport: "websocket",
+      demo_mode: false,
+      providers: { sarvam_stt: true, sarvam_tts: true },
+      connect: {
+        path: "/voice/sessions/vs_live/ws",
+        protocol: "retaivo.pcm16.v1",
+        subprotocol: "retaivo.pcm16.v1",
+        input: {
+          encoding: "pcm_s16le",
+          sample_rate_hz: 16000,
+          channels: 1,
+          frame_duration_ms: 20,
+          frame_samples: 320,
+          frame_bytes: 640,
+        },
+        output: {
+          encoding: "pcm_s16le",
+          sample_rate_hz: 24000,
+          channels: 1,
+          framing: "one-websocket-binary-message-per-pipecat-audio-frame",
+        },
+      },
+    };
+
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => {
+      root.render(<App />);
+      await Promise.resolve();
+    });
+
+    const microphone = container.querySelector<HTMLButtonElement>(".mic-button");
+    expect(microphone?.disabled).toBe(true);
+    await selectLanguage("English");
+    expect(microphone?.disabled).toBe(false);
+    expect(microphone?.getAttribute("aria-label")).toBe("Start live voice");
+  });
+
+  it("resets live voice after a fatal provider error and keeps typed commands enabled", async () => {
+    await act(async () => {
+      root.unmount();
+    });
+
+    voiceHealthData = {
+      status: "ok",
+      demo_mode: false,
+      transport: "websocket",
+      providers: { sarvam_stt: true, sarvam_tts: true },
+    };
+    voiceSessionData = {
+      session_id: "vs_live",
+      transport: "websocket",
+      demo_mode: false,
+      providers: { sarvam_stt: true, sarvam_tts: true },
+      connect: {
+        path: "/voice/sessions/vs_live/ws",
+        protocol: "retaivo.pcm16.v1",
+        subprotocol: "retaivo.pcm16.v1",
+        input: {
+          encoding: "pcm_s16le",
+          sample_rate_hz: 16000,
+          channels: 1,
+          frame_duration_ms: 20,
+          frame_samples: 320,
+          frame_bytes: 640,
+        },
+        output: {
+          encoding: "pcm_s16le",
+          sample_rate_hz: 24000,
+          channels: 1,
+          framing: "one-websocket-binary-message-per-pipecat-audio-frame",
+        },
+      },
+    };
+
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => {
+      root.render(<App />);
+      await Promise.resolve();
+    });
+
+    await selectLanguage("English");
+    const microphone = container.querySelector<HTMLButtonElement>(".mic-button");
+    await act(async () => {
+      microphone?.click();
+      await Promise.resolve();
+    });
+
+    expect(microphone?.getAttribute("aria-label")).toBe("Stop live voice");
+    expect(container.querySelector<HTMLInputElement>("#typed-command")?.disabled).toBe(true);
+
+    await act(async () => {
+      voiceClientCallbacks?.onError(
+        "Live voice is unavailable because the speech provider has no remaining credits. Typed commands still work.",
+        { code: "PROVIDER_QUOTA_EXCEEDED", recoverable: false },
+      );
+    });
+
+    expect(voiceClientStop).toHaveBeenCalled();
+    expect(microphone?.getAttribute("aria-label")).toBe("Start live voice");
+    expect(container.textContent).toContain("Typed commands still work");
+    const typedInput = container.querySelector<HTMLInputElement>("#typed-command");
+    expect(typedInput?.disabled).toBe(false);
+
+    queueTextResponse("utt_after_quota");
+    await submitTypedCommand(container, "How much does Ramesh Kumar owe?");
+    const textCall = fetchMock.mock.calls.find(
+      ([input]) => String(input) === "/voice/sessions/vs_live/text",
+    );
+    expect(textCall?.[1]?.method).toBe("POST");
+  });
+
+  it("supports repeated start -> stop -> start cycles without page refresh and ignores stale client callbacks", async () => {
+    await act(async () => {
+      root.unmount();
+    });
+
+    voiceHealthData = {
+      status: "ok",
+      demo_mode: false,
+      transport: "websocket",
+      providers: { sarvam_stt: true, sarvam_tts: true },
+    };
+    voiceSessionData = {
+      session_id: "vs_live",
+      transport: "websocket",
+      demo_mode: false,
+      providers: { sarvam_stt: true, sarvam_tts: true },
+      connect: {
+        path: "/voice/sessions/vs_live/ws",
+        protocol: "retaivo.pcm16.v1",
+        subprotocol: "retaivo.pcm16.v1",
+        input: {
+          encoding: "pcm_s16le",
+          sample_rate_hz: 16000,
+          channels: 1,
+          frame_duration_ms: 20,
+          frame_samples: 320,
+          frame_bytes: 640,
+        },
+        output: {
+          encoding: "pcm_s16le",
+          sample_rate_hz: 24000,
+          channels: 1,
+          framing: "one-websocket-binary-message-per-pipecat-audio-frame",
+        },
+      },
+    };
+
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => {
+      root.render(<App />);
+      await Promise.resolve();
+    });
+
+    await selectLanguage("English");
+    const microphone = container.querySelector<HTMLButtonElement>(".mic-button");
+
+    // Cycle 1: Start -> Stop
+    await act(async () => {
+      microphone?.click();
+      await Promise.resolve();
+    });
+    expect(microphone?.getAttribute("aria-label")).toBe("Stop live voice");
+    expect(voiceClientStart).toHaveBeenCalledTimes(1);
+
+    const firstClientCallbacks = allVoiceClientCallbacks[0];
+    await act(async () => {
+      microphone?.click();
+    });
+    expect(voiceClientStop).toHaveBeenCalledTimes(1);
+    expect(microphone?.getAttribute("aria-label")).toBe("Start live voice");
+    expect(container.textContent).toContain("Disconnected");
+
+    // Cycle 2: Start again without refreshing the page (reuses same HTTP session)
+    await act(async () => {
+      microphone?.click();
+      await Promise.resolve();
+    });
+    expect(microphone?.getAttribute("aria-label")).toBe("Stop live voice");
+    expect(voiceClientStart).toHaveBeenCalledTimes(2);
+    expect(
+      fetchMock.mock.calls.filter(([input]) => String(input) === "/voice/sessions"),
+    ).toHaveLength(1);
+
+    // Late callbacks from the stopped first client must not disrupt the second live connection
+    await act(async () => {
+      firstClientCallbacks.onDisconnected();
+      firstClientCallbacks.onError("Stale connection error", {
+        code: "VOICE_PIPELINE_ERROR",
+        recoverable: false,
+      });
+    });
+    expect(microphone?.getAttribute("aria-label")).toBe("Stop live voice");
+    expect(container.textContent).not.toContain("Stale connection error");
+
+    // Stop cycle 2 and verify typed-command fallback works immediately
+    await act(async () => {
+      microphone?.click();
+    });
+    expect(voiceClientStop).toHaveBeenCalledTimes(2);
+    expect(microphone?.getAttribute("aria-label")).toBe("Start live voice");
+
+    queueTextResponse("utt_after_stop");
+    await submitTypedCommand(container, "What is Ramesh Kumar's outstanding balance?");
+    const textCall = fetchMock.mock.calls.find(
+      ([input]) => String(input) === "/voice/sessions/vs_live/text",
+    );
+    expect(textCall?.[1]?.method).toBe("POST");
   });
 
   it("uses the voice endpoints and renders the balance event for its returned utterance", async () => {
@@ -461,6 +793,99 @@ describe("frontend integration", () => {
     expect(card?.textContent).toContain("Ramesh Kumar");
     expect(card?.textContent).toContain("₹400");
     expect(container.querySelector(".clarification-panel")).toBeNull();
+  });
+
+  it("renders real Suppliers and Inventory catalogue views with search and honest disclaimers", async () => {
+    await act(async () => {
+      findButton("Suppliers").click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(container.textContent).toContain("Saravana Traders");
+    expect(container.textContent).toContain("Kaveri Agencies");
+    expect(container.textContent).toContain("சரவணா டிரேடர்ஸ்");
+    expect(container.textContent).toContain("not stored in the current shop record");
+
+    const supplierSearch = container.querySelector<HTMLInputElement>("#supplier-search");
+    await act(async () => {
+      setInputValue(supplierSearch, "Kaveri");
+    });
+    expect(container.textContent).toContain("Kaveri Agencies");
+    expect(container.textContent).not.toContain("Saravana Traders");
+
+    await act(async () => {
+      findButton("Inventory").click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(container.textContent).toContain("Product catalogue only — stock quantities are not tracked yet");
+    expect(container.textContent).toContain("Fortune Sunlite Refined Oil 1 L");
+    expect(container.textContent).toContain("₹110");
+    expect(container.textContent).toContain("Surf Excel 1 kg");
+
+    const invSearch = container.querySelector<HTMLInputElement>("#inventory-search");
+    await act(async () => {
+      setInputValue(invSearch, "ஃபார்ச்சூன்");
+    });
+    expect(container.textContent).toContain("Fortune Sunlite Refined Oil 1 L");
+    expect(container.textContent).not.toContain("Surf Excel 1 kg");
+  });
+
+  it("runs labelled Receiving and Claims demo workflows locally without mutating backend APIs", async () => {
+    const initialCalls = fetchMock.mock.calls.length;
+
+    await act(async () => {
+      findButton("Receiving").click();
+    });
+    expect(container.textContent).toContain("DEMO WORKFLOW — NOT PERSISTED");
+    expect(container.textContent).toContain("does not persist a real goods-receiving transaction");
+
+    await act(async () => {
+      findButton("Load prepared sample invoice").click();
+    });
+    expect(container.textContent).toContain("Saravana Traders");
+    expect(container.textContent).toContain("INV-DEMO-2026-1128");
+    expect(container.textContent).toContain("₹3,600");
+    expect(container.textContent).toContain("Potential shortage");
+
+    await act(async () => {
+      findButton("Confirm demo preview").click();
+    });
+    expect(container.textContent).toContain("Demo preview confirmed locally");
+
+    await act(async () => {
+      findButton("Claims").click();
+    });
+    expect(container.textContent).toContain("DEMO PREVIEW — NOT SUBMITTED");
+    expect(container.textContent).toContain("Saravana Traders");
+    expect(container.textContent).toContain("Surf Excel 1 kg");
+    expect(container.textContent).toContain("2 units short");
+    expect(container.textContent).toContain("has not been saved to the database");
+
+    // Neither demo workflow sends any backend mutation request
+    expect(fetchMock.mock.calls).toHaveLength(initialCalls);
+  });
+
+  it("displays real SSE session events in the Activity view without fake counts", async () => {
+    await selectLanguage("English");
+    queueTextResponse("utt_act");
+    await submitTypedCommand(container, "What is Ramesh Kumar's outstanding balance?");
+    const eventSource = getEventSource();
+    await act(async () => {
+      emitTranscript(eventSource, "evt_act_t", "utt_act", "What is Ramesh Kumar's outstanding balance?");
+      emitAssistant(eventSource, "evt_act_a", "utt_act", "Ramesh Kumar owes four hundred rupees.");
+      emitCard(eventSource, "evt_act_c", "cus_61", "Ramesh Kumar", "Anna Nagar", 40000);
+    });
+
+    await act(async () => {
+      findButton("Activity").click();
+    });
+
+    expect(container.textContent).toContain("Ramesh Kumar owes four hundred rupees.");
+    expect(container.textContent).toContain("Customer balance lookup");
+    expect(container.textContent).toContain("₹400");
   });
 });
 

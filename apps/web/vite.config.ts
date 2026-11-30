@@ -7,7 +7,10 @@ export default defineConfig({
     port: 5173,
     proxy: {
       "/api": "http://127.0.0.1:8000",
-      "/voice": "http://127.0.0.1:7860",
+      "/voice": {
+        target: "http://127.0.0.1:7860",
+        ws: true,
+      },
     },
   },
   test: {

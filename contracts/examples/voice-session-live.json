@@ -1,0 +1,30 @@
+{
+  "session_id": "vs_live01",
+  "transport": "websocket",
+  "connect": {
+    "path": "/voice/sessions/vs_live01/ws",
+    "protocol": "retaivo.pcm16.v1",
+    "subprotocol": "retaivo.pcm16.v1",
+    "input": {
+      "encoding": "pcm_s16le",
+      "sample_rate_hz": 16000,
+      "channels": 1,
+      "frame_duration_ms": 20,
+      "frame_samples": 320,
+      "frame_bytes": 640
+    },
+    "output": {
+      "encoding": "pcm_s16le",
+      "sample_rate_hz": 24000,
+      "channels": 1,
+      "framing": "one-websocket-binary-message-per-pipecat-audio-frame"
+    }
+  },
+  "demo_mode": false,
+  "providers": {
+    "sarvam_stt": true,
+    "sarvam_tts": true,
+    "sarvam_llm": true,
+    "cartesia_tts": false
+  }
+}

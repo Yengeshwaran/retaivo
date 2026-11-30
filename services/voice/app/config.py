@@ -8,13 +8,18 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 SUPPORTED_LANGUAGES = ("en-IN", "hi-IN", "ta-IN", "te-IN", "kn-IN")
 
-# Verified v4 persona candidate mapping per language (override via config if needed)
+# Bulbul v4 Flash expects persona IDs, not the short speaker names used by
+# Bulbul v2/v3. These IDs are pinned to documented personas; the language
+# passed to TTS remains the authority for text normalisation and synthesis.
+# Sarvam documents that a v4 persona may be used with any supported language,
+# so the Kannada fallback deliberately uses the documented default persona
+# until it is auditioned with a live provider account.
 BULBUL_V4_VOICES = {
-    "en-IN": "anushka",
-    "hi-IN": "anushka",
-    "ta-IN": "vidya",
-    "te-IN": "manisha",
-    "kn-IN": "arya",
+    "en-IN": "dev_en_conversational",
+    "hi-IN": "aditya_hi_conversational",
+    "ta-IN": "gokul_ta_narration",
+    "te-IN": "kavitha_te_narration",
+    "kn-IN": "shubh_en_narration_gentle",
 }
 
 

@@ -7,6 +7,9 @@ RUN npm install --no-audit --no-fund
 
 COPY index.html tsconfig.json tsconfig.node.json vite.config.ts tailwind.config.js postcss.config.js ./
 COPY src ./src
+# public/ contains AudioWorklet and other static assets that Vite copies verbatim to dist/.
+# This directory MUST be present before `npm run build` so the worklet is included.
+COPY public ./public
 
 RUN npm run build
 

@@ -1,6 +1,8 @@
 """Customer balance lookup with SQL ledger math and ambiguity detection."""
 
 import json
+import re
+import unicodedata
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Header, Query
@@ -9,9 +11,25 @@ from sqlalchemy.orm import Session
 
 from app.core.db import Customer, CustomerLedger, get_db
 from app.core.errors import RetaivoError
-from app.seed.loader import normalize_text
+from app.core.translit import has_indic_script, phonetic_fold, transliterate_indic_to_latin
+
+try:
+    from rapidfuzz import fuzz as _rf_fuzz
+except ImportError:  # pragma: no cover
+    _rf_fuzz = None
 
 router = APIRouter(prefix="/customers", tags=["customers"])
+
+_POSSESSIVE_RE = re.compile(r"(?:'|’)s\b", flags=re.IGNORECASE)
+_HARMLESS_PUNCT_RE = re.compile(r"[^\w\s]+", flags=re.UNICODE)
+
+
+def normalize_customer_query(value: str) -> str:
+    """Normalize case, Unicode NFC, possessive suffix, harmless punctuation, and whitespace."""
+    normalized = unicodedata.normalize("NFC", value).strip().lower()
+    normalized = _POSSESSIVE_RE.sub("", normalized)
+    normalized = _HARMLESS_PUNCT_RE.sub(" ", normalized)
+    return " ".join(normalized.split())
 
 
 def _compute_balance_payload(db: Session, shop_id: str, customer: Customer) -> dict[str, object]:
@@ -72,20 +90,64 @@ async def customer_balance_by_name(
     x_shop_id: str = Header(default="shop_demo", alias="X-Shop-Id"),
 ) -> dict[str, object]:
     """Resolve customer name scoped by X-Shop-Id; return 409 when ambiguous."""
-    target = normalize_text(name)
+    target = normalize_customer_query(name)
+    if not target:
+        raise RetaivoError(404, "NOT_FOUND", f"No customer matched '{name}'.")
+
+    indic_query = has_indic_script(name)
+    target_latin = normalize_customer_query(transliterate_indic_to_latin(name)) if indic_query else target
+    target_folded = phonetic_fold(target_latin)
+
     customers = db.scalars(select(Customer).where(Customer.shop_id == x_shop_id)).all()
 
     exact_matches: list[Customer] = []
     partial_matches: list[Customer] = []
+    phonetic_matches: list[Customer] = []
     for customer in customers:
-        name_norm = normalize_text(customer.name)
-        aliases = [normalize_text(a) for a in json.loads(customer.aliases_json or "[]")]
-        if target == name_norm:
-            exact_matches.append(customer)
-        elif target in name_norm or any(target == alias or target in alias for alias in aliases):
-            partial_matches.append(customer)
+        name_norm = normalize_customer_query(customer.name)
+        locality_norm = normalize_customer_query(customer.locality or "")
+        aliases = [
+            alias_norm
+            for raw_alias in json.loads(customer.aliases_json or "[]")
+            if (alias_norm := normalize_customer_query(str(raw_alias)))
+        ]
+        if locality_norm:
+            aliases.append(f"{name_norm} {locality_norm}".strip())
 
-    matches = exact_matches if len(exact_matches) == 1 else (exact_matches or partial_matches)
+        candidates_norm = [name_norm, *aliases]
+        if target == name_norm or (indic_query and target_latin == name_norm):
+            exact_matches.append(customer)
+        elif (
+            any(target == c or target in c for c in candidates_norm)
+            or (indic_query and target_latin and any(target_latin == c or target_latin in c for c in candidates_norm))
+        ):
+            partial_matches.append(customer)
+        elif indic_query and target_folded:
+            folded_candidates = [phonetic_fold(c) for c in candidates_norm if c]
+            if any(target_folded == fc or target_folded in fc for fc in folded_candidates):
+                phonetic_matches.append(customer)
+            elif _rf_fuzz is not None and folded_candidates:
+                best_ratio = max(
+                    int(_rf_fuzz.ratio(target_folded, fc))
+                    for fc in folded_candidates
+                )
+                # Also compare token-level similarity for single-word Indic queries (e.g. லட்சுமி -> lakshmi)
+                target_tokens = target_folded.split()
+                if len(target_tokens) == 1:
+                    name_tokens = phonetic_fold(name_norm).split()
+                    if name_tokens:
+                        best_ratio = max(
+                            best_ratio,
+                            max(int(_rf_fuzz.ratio(target_tokens[0], nt)) for nt in name_tokens),
+                        )
+                if best_ratio >= 80:
+                    phonetic_matches.append(customer)
+
+    matches = (
+        exact_matches
+        if len(exact_matches) == 1
+        else (exact_matches or partial_matches or phonetic_matches)
+    )
     if not matches:
         raise RetaivoError(404, "NOT_FOUND", f"No customer matched '{name}'.")
     if len(matches) > 1:

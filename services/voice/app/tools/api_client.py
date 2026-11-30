@@ -56,6 +56,10 @@ class BusinessApiClient:
             return []
         return list(resp.json().get("keyterms", []))[:50]
 
+    async def resolve_products(self, query: str) -> tuple[int, dict[str, Any]]:
+        resp = await self._get("/api/v1/products/resolve", params={"q": query})
+        return resp.status_code, resp.json()
+
     async def resolve_supplier(self, query: str) -> dict[str, Any]:
         resp = await self._get("/api/v1/suppliers/resolve", params={"q": query})
         return resp.json()

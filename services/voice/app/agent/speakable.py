@@ -27,6 +27,15 @@ def int_to_english_words(n: int) -> str:
     return str(n)
 
 
+def format_paise_inr(amount_paise: int) -> str:
+    """Format integer paise into exact INR display string without floating point."""
+    sign = "-" if amount_paise < 0 else ""
+    rupees, paise = divmod(abs(amount_paise), 100)
+    if paise == 0:
+        return f"{sign}₹{rupees}"
+    return f"{sign}₹{rupees}.{paise:02d}"
+
+
 def rupees_to_speakable(amount_paise: int, language: str = "en-IN") -> str:
     """Convert integer paise to a symbol-free speakable string."""
     rupees = amount_paise // 100
@@ -41,8 +50,8 @@ def rupees_to_speakable(amount_paise: int, language: str = "en-IN") -> str:
     if language == "ta-IN":
         return f"{rupees} ரூபாய்" if paise == 0 else f"{rupees} ரூபாய் {paise} பைசா"
     if language == "te-IN":
-        return f"{rupees} రూపాయలు"
+        return f"{rupees} రూపాయలు" if paise == 0 else f"{rupees} రూపాయలు {paise} పైసలు"
     if language == "kn-IN":
-        return f"{rupees} ರೂಪಾಯಿ"
+        return f"{rupees} ರೂಪಾಯಿ" if paise == 0 else f"{rupees} ರೂಪಾಯಿ {paise} ಪೈಸೆ"
     return f"{int_to_english_words(rupees)} rupees"
 

@@ -5,4 +5,11 @@ help: "ಗ್ರಾಹಕರ ಬಾಕಿ ಕೇಳಿ ಅಥವಾ ಡೆಲಿ
 stopped: "ನಿಲ್ಲಿಸಲಾಗಿದೆ."
 fallback_error: "ಅಂಗಡಿ ಡೇಟಾ ಸಿಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
 unrecognized: "ಅರ್ಥವಾಗಲಿಲ್ಲ. ಗ್ರಾಹಕರ ಬಾಕಿ ಅಥವಾ ಡೆಲಿವರಿ ಬಗ್ಗೆ ಕೇಳಿ."
+product_match: "{name} ಉತ್ಪನ್ನ ಸಿಕ್ಕಿತು."
+product_price: "{name} ಬೆಲೆ {amount}."
+product_brand: "ಇದು {brand} ಬ್ರ್ಯಾಂಡ್ ಉತ್ಪನ್ನ."
+product_pack_size: "{name} {pack_size} {unit} ಪ್ಯಾಕ್‌ನಲ್ಲಿ ಬರುತ್ತದೆ."
+product_summary: "{name} ({brand}, {pack_size} {unit}) ಬೆಲೆ {amount}."
+product_ambiguous: "{options} — ಯಾವುದು ಬೇಕು?"
+product_not_found: "ಆ ಉತ್ಪನ್ನ ಸಿಗಲಿಲ್ಲ. ಹೆಸರನ್ನು ಮತ್ತೆ ಹೇಳಿ."
 

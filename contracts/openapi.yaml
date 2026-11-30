@@ -426,7 +426,7 @@ paths:
       x-service: voice
       servers: [ { url: / } ]
       security: []
-      summary: Create voice session; returns transport info or demo_mode typed fallback
+      summary: Create voice session; returns PCM16 WebSocket v1 details or typed fallback
       requestBody:
         required: true
         content:
@@ -445,6 +445,7 @@ paths:
               schema: { $ref: '#/components/schemas/VoiceSession' }
               examples:
                 demo_session: { externalValue: examples/voice-session.json }
+                live_pcm16_session: { externalValue: examples/voice-session-live.json }
   /voice/sessions/{id}/events:
     get:
       x-service: voice
@@ -671,6 +672,10 @@ components:
             properties:
               product_id: { type: string, pattern: '^prd_' }
               name: { type: string }
+              brand: { type: string }
+              pack_size: { type: string }
+              unit: { type: string }
+              mrp_paise: { type: integer }
               score: { type: integer }
               matched_alias: { type: string }
         decision: { type: string, enum: [AUTO, ASK, NO_MATCH] }
@@ -860,8 +865,37 @@ components:
       required: [session_id, transport, demo_mode, providers]
       properties:
         session_id: { type: string, pattern: '^vs_' }
-        transport: { type: string, enum: [none, websocket, smallwebrtc] }
-        connect: { type: [object, 'null'], additionalProperties: true }
+        transport: { type: string, enum: [none, websocket] }
+        connect:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [path, protocol, subprotocol, input, output]
+              properties:
+                path: { type: string, pattern: '^/voice/sessions/vs_[A-Za-z0-9]+/ws$' }
+                protocol: { const: retaivo.pcm16.v1 }
+                subprotocol: { const: retaivo.pcm16.v1 }
+                input:
+                  type: object
+                  required: [encoding, sample_rate_hz, channels, frame_duration_ms, frame_samples, frame_bytes]
+                  properties:
+                    encoding: { const: pcm_s16le }
+                    sample_rate_hz: { const: 16000 }
+                    channels: { const: 1 }
+                    frame_duration_ms: { const: 20 }
+                    frame_samples: { const: 320 }
+                    frame_bytes: { const: 640 }
+                  additionalProperties: false
+                output:
+                  type: object
+                  required: [encoding, sample_rate_hz, channels, framing]
+                  properties:
+                    encoding: { const: pcm_s16le }
+                    sample_rate_hz: { const: 24000 }
+                    channels: { const: 1 }
+                    framing: { const: one-websocket-binary-message-per-pipecat-audio-frame }
+                  additionalProperties: false
+              additionalProperties: false
         demo_mode: { type: boolean }
         providers: { type: object, additionalProperties: { type: boolean } }
     VoiceHealth:
@@ -870,7 +904,7 @@ components:
       properties:
         status: { type: string }
         demo_mode: { type: boolean }
-        transport: { type: string }
+        transport: { type: string, enum: [none, websocket] }
         providers:
           type: object
           properties:
