@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RETAIVO PCM16 WebSocket v1 control message",
+  "description": "JSON text controls used by the retaivo.pcm16.v1 WebSocket protocol. Audio travels in binary messages as documented in docs/architecture.md.",
+  "oneOf": [
+    {
+      "title": "Ready",
+      "type": "object",
+      "required": ["type", "protocol", "input", "output"],
+      "properties": {
+        "type": { "const": "ready" },
+        "protocol": { "const": "retaivo.pcm16.v1" },
+        "input": {
+          "type": "object",
+          "required": ["encoding", "sample_rate_hz", "channels", "frame_duration_ms", "frame_samples", "frame_bytes"],
+          "properties": {
+            "encoding": { "const": "pcm_s16le" },
+            "sample_rate_hz": { "const": 16000 },
+            "channels": { "const": 1 },
+            "frame_duration_ms": { "const": 20 },
+            "frame_samples": { "const": 320 },
+            "frame_bytes": { "const": 640 }
+          },
+          "additionalProperties": false
+        },
+        "output": {
+          "type": "object",
+          "required": ["encoding", "sample_rate_hz", "channels", "framing"],
+          "properties": {
+            "encoding": { "const": "pcm_s16le" },
+            "sample_rate_hz": { "const": 24000 },
+            "channels": { "const": 1 },
+            "framing": { "const": "one-websocket-binary-message-per-pipecat-audio-frame" }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "title": "TTS started",
+      "type": "object",
+      "required": ["type"],
+      "properties": { "type": { "const": "tts_start" } },
+      "additionalProperties": false
+    },
+    {
+      "title": "TTS ended",
+      "type": "object",
+      "required": ["type"],
+      "properties": { "type": { "const": "tts_end" } },
+      "additionalProperties": false
+    },
+    {
+      "title": "Interruption",
+      "type": "object",
+      "required": ["type"],
+      "properties": { "type": { "const": "interruption" } },
+      "additionalProperties": false
+    },
+    {
+      "title": "Transport error",
+      "type": "object",
+      "required": ["type", "code", "message", "recoverable"],
+      "properties": {
+        "type": { "const": "error" },
+        "code": { "type": "string" },
+        "message": { "type": "string" },
+        "recoverable": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    }
+  ]
+}

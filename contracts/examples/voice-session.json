@@ -3,5 +3,10 @@
   "transport": "none",
   "connect": null,
   "demo_mode": true,
-  "providers": {"stt": false, "tts": false, "llm": false}
+  "providers": {
+    "sarvam_stt": false,
+    "sarvam_tts": false,
+    "sarvam_llm": false,
+    "cartesia_tts": false
+  }
 }

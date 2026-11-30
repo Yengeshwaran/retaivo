@@ -1,78 +1,61 @@
-# Round 2 target architecture proposal
+# RETAIVO Round 2 Architecture
 
 ## Service boundaries
 
-| Service | Owner | Responsibility | Must not do |
-| --- | --- | --- | --- |
-| services/api | Backend | SQLite, imports, ledger, reconciliation, claims, PDFs, audit | Depend on audio/Pipecat |
-| services/voice | Voice/AI | Pipecat transport, STT/TTS, routing, SSE, typed fallback | Write SQL or calculate money |
-| apps/web | Frontend | React UI, mic/camera, typed fallback, SSE rendering | Call providers or calculate values |
+| Service | Owner | Port | Responsibility | Must not do |
+| --- | --- | --- | --- | --- |
+| `services/api` | M3 (Backend) | `8000` (internal) | SQLite (`./data`), seed loader, ledger, customer/product/supplier resolvers, catalogue & supplier list APIs, keyterms | Depend on audio/Pipecat |
+| `services/voice` | M1 (Voice/AI) | `7860` (internal) | Pipecat (`PipelineWorker` / `WorkerRunner`), Sarvam STT/TTS/LLM adapters, rule-first router, session-scoped conversational memory, SSE events, typed fallback | Write SQL or calculate money |
+| `apps/web` | M2 (Frontend) | `8080` (public nginx) | React 18 + Vite + TS + Tailwind PWA, 5 equal languages, live Suppliers/Inventory/Activity views, labelled Receiving/Claims demo previews, nginx reverse proxy | Call AI providers or calculate money |
 
-The API prefix is /api/v1. The voice service owns voice session lifecycle and
-events. Business values and mutations are supplied only by services/api.
+The API prefix is `/api/v1` scoped by `X-Shop-Id`. The voice service owns `/voice/*` session lifecycle, audio transport, and SSE UI events. Business arithmetic and state storage live exclusively in `services/api`.
 
-## Round 2 runtime
+## Round 2 runtime & zero-key demo mode
 
-Round 2 uses SQLite in ./data with a migration path to PostgreSQL later. Demo
-mode works without keys: typed voice commands use the same router, document
-extraction returns a fixture, and the UI labels demo mode visibly.
+- Round 2 uses SQLite in `./data/retaivo.db` (mounted into `api` at `/data`), with PostgreSQL 16 preserved in `infra/docker-compose.postgres.yml` as the Round 3 migration path.
+- `DEMO_MODE=auto` resolves to `demo_mode=true` whenever `SARVAM_API_KEY` is absent:
+  - `apps/web` displays a visible `DEMO MODE` badge.
+  - `services/voice` returns `transport="none"` and processes typed commands through the same deterministic intent router + SSE event stream.
+  - `services/api` seeds `samples/shop_seed.xlsx` on first start (`reset=False` preserves existing DB rows).
+- `apps/web/nginx.conf` exposes one public port (`8080`), serving `/` as static SPA with fallback, `/pcm16-capture-worklet.js` explicitly as `application/javascript` (`try_files $uri =404`), `/api` -> `api:8000`, and `/voice` -> `voice:7860` with `proxy_buffering off`, `proxy_read_timeout 1h`, and WebSocket `Upgrade`/`Connection` headers.
 
-The target gateway routes / to web, /api to API, and /voice to voice; SSE proxy
-buffering must be disabled. Choose Pipecat WebSocket or SmallWebRTC only after
-a two-machine Docker transport spike. Typed fallback ships regardless.
+## Pipecat configuration rules (pinned `pipecat-ai[sarvam,websocket]==1.14.0`)
 
-## Current-state conflicts - deliberately not changed
+- Use `PipelineWorker` and `WorkerRunner(handle_sigint=False)` (never deprecated `PipelineTask` / `PipelineRunner`).
+- Pass provider configuration inside `settings=...`:
+  - `SarvamRealtimeSTTService`: `model="saaras:v4"`, `language=None`, `endpointing="vad"`, `stream_type="fast"`, `mode="codemix"`, `sample_rate=16000`, up to 50 keyterms (`<= 64` chars each).
+  - `SarvamTTSService`: `model="bulbul:v4-flash"`, `min_buffer_size=30`, `sample_rate=24000`, explicit v4 persona per language.
+  - Turn management: `UserTurnProcessor(user_turn_strategies=ExternalUserTurnStrategies())` resolving Sarvam server-side VAD turn proposals, with no competing Silero VAD.
 
-1. The existing Compose file starts PostgreSQL only; it is a legacy compatibility
-   scaffold, not the Round 2 database decision. The target requires a reviewed
-   migration to SQLite and later web/API/voice services.
-2. services/ai is an uncommitted FastAPI health scaffold using Python 3.13 and
-   /health. It is structurally reusable but does not meet the services/voice
-   contract (/voice/health, Pipecat, events, demo mode). Do not rename it.
-3. The playbook specifies Python 3.11 for Pipecat while the existing AI scaffold
-   specifies Python 3.13. Pin a tested Pipecat/Python combination before migration.
+## Multilingual intent routing, product lookup, and session-scoped memory
 
-## Source-document conflicts - pending team decision
+- **Deterministic rule-first router (`services/voice/app/agent/router.py`):** Handles customer balance queries, product price/brand/pack-size queries, and control commands across English, Tamil, Hindi, Telugu, Kannada, and mixed-language expressions.
+- **Schema-validated Sarvam LLM fallback (`services/voice/app/agent/llm_extractor.py`):** Invoked only when deterministic routing returns unmatched `Intent.HELP` and `SARVAM_API_KEY` is configured (`model="sarvam-105b-conversations"`). Outputs are Pydantic-validated (`customer_balance`, `price_history`, `stop`, `repeat`, `help`) and never compute money or write to SQLite.
+- **Session-scoped conversational memory (`VoiceSessionState` in `services/voice/app/main.py`):** Tracks `active_product`, `pending_product_candidates`, `active_customer`, `pending_customer_candidates`, and `active_topic` per `session_id` / `shop_id`. Deterministic follow-up resolution handles *"And its price?"*, *"And its brand?"*, *"Tell me the pack size."*, *"The 1 litre one."*, and *"What about Amul?"* while always re-verifying against `services/api` and preventing cross-session leakage.
+- **Indic transliteration & entity resolution (`services/api/app/core/translit.py`, `customers.py`, `products.py`):** Transliterates Devanagari, Tamil, Telugu, and Kannada queries into Latin with phonetic folding and unit normalization (`500ml` -> `500 ml`, `1 litre` -> `1 l`) while preserving `409 AMBIGUOUS_CUSTOMER`, `ASK` product clarification, and `X-Shop-Id` tenant isolation.
+- **Live DB vs. demo UI boundaries:** `Voice Assistant`, `Suppliers` (`GET /api/v1/suppliers`), `Inventory` (`GET /api/v1/products`), and `Activity` (real SSE feed) use live backend data. `Receiving` and `Claims` on this branch are explicitly labelled client-side demo previews that do not persist transactions.
 
-The Product Source of Truth lists PostgreSQL as the technical database choice
-and presents SmallWebRTC as the preferred browser audio transport. The Round 2
-Build Playbook and this requested foundation instead use SQLite for the
-prototype and recommend a Docker transport spike, with WebSocket as the likely
-fallback. This repository records those differences; it does not settle them
-by changing the runtime. The team must approve D-001 and D-005 before the
-target Compose implementation.
+## Browser voice transport: `retaivo.pcm16.v1`
 
-## Migration gate
+Live voice uses the standard WebSocket path returned by `POST /voice/sessions`.
+The browser offers the `retaivo.pcm16.v1` WebSocket subprotocol; the service
+accepts it only for a live session with Sarvam STT and TTS available, then sends
+a JSON `ready` control containing the negotiated audio parameters. A client
+must wait for that control before starting microphone capture.
 
-Approve the decision log, preserve the AI scaffold history, run the transport
-spike, and demonstrate typed demo mode with no keys before a runtime migration.
+| Direction | WebSocket message | Format |
+| --- | --- | --- |
+| Browser to voice | Binary | Exactly 640 bytes: 320 mono signed 16-bit little-endian PCM samples, 16 kHz, one 20 ms frame |
+| Voice to browser | Binary | One Pipecat audio frame per message: mono signed 16-bit little-endian PCM, 24 kHz; each payload has an even byte length and no WAV header |
+| Voice to browser | JSON text | `ready`, `tts_start`, `tts_end`, `interruption`, or sanitized `error` control from `contracts/voice-websocket.schema.json` |
 
-## Existing scaffold migration plan
+There are no client text/control messages in v1. The session is created over
+HTTP before WebSocket connect; a normal WebSocket close triggers Pipecat's
+`on_client_disconnected` handler, cancels the worker runner, and releases
+ownership-tracked `active_websocket_sessions`. Reconnects reuse the same session
+cleanly only after the prior pipeline has stopped. Simultaneous duplicate
+connections are rejected with `VOICE_SESSION_BUSY` (close `1013`).
 
-Do not rename services/ai automatically. M1 first tests the chosen Pipecat and
-Sarvam versions against Python 3.11 and Python 3.13, then records the supported
-combination. If the team chooses to reuse code, migrate only reusable modules
-from services/ai/app into a new services/voice/app package and change the
-health surface from /health to /voice/health. Update services/ai/pyproject.toml
-or create the new services/voice/pyproject.toml only after that compatibility
-test; preserve the old lockfile until migration review is complete.
+## Preserved legacy scaffolds
 
-M3 replaces the root docker-compose.yml only in a dedicated infrastructure PR.
-That PR must swap the PostgreSQL-only service for the documented SQLite data
-volume plus web, API, and voice services, add health checks, and prove a
-keyless clean-clone start. .env.example already distinguishes the target
-DEMO_MODE settings from retained PostgreSQL/Round 3 variables.
-
-## Transport experiment D-005
-
-The Product Source of Truth prefers Pipecat SmallWebRTC for browser-to-server
-audio. The Build Playbook recommends trying WebSocket first because it is more
-portable in a local Docker demo, then trying SmallWebRTC across two machines.
-WebSocket trades lower setup risk for audio framing and potentially higher
-latency. SmallWebRTC can offer lower-latency media but needs signalling and can
-need STUN/TURN outside localhost.
-
-M1 and M2 must run the same echo/reply skeleton in Docker on two machines. Test
-one spoken sentence, a streamed reply, reconnect, and typed fallback with no
-provider keys. Choose exactly one transport only if it passes both hosts without
-manual network changes; otherwise ship typed fallback and document the failure.
+- `services/ai/` (port `8001`, Python 3.13 `/health` scaffold) and `infra/docker-compose.postgres.yml` are preserved pre-existing artifacts separated from the Round 2 Compose stack.
