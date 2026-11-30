@@ -1,0 +1,14 @@
+{
+  "demo_mode": true,
+  "providers": {
+    "sarvam_doc_ai": false,
+    "sarvam_stt": false,
+    "sarvam_tts": false,
+    "sarvam_llm": false,
+    "cartesia_tts": false
+  },
+  "languages": ["en-IN", "hi-IN", "ta-IN", "te-IN", "kn-IN"],
+  "default_language": "ta-IN",
+  "version": "0.1.0"
+}
+

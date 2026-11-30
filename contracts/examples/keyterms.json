@@ -1,0 +1,14 @@
+{
+  "keyterms": [
+    "Fortune Sunlite oil",
+    "Aashirvaad atta",
+    "Surf Excel",
+    "Saravana Traders",
+    "Ramesh Kumar"
+  ],
+  "total_aliases": 212,
+  "limit": 50,
+  "max_term_chars": 64,
+  "ranking": "current_invoice_or_po > supplier_products > best_sellers > recent_corrections"
+}
+

@@ -25,7 +25,10 @@
   },
   "allOf": [
     {"if": {"properties": {"intent": {"const": "customer_balance"}}}, "then": {"properties": {"arguments": {"required": ["name"], "properties": {"name": {"type": "string"}}}}}},
+    {"if": {"properties": {"intent": {"const": "price_history"}}}, "then": {"properties": {"arguments": {"required": ["supplier_id", "product_id"], "properties": {"supplier_id": {"type": "string", "pattern": "^sup_"}, "product_id": {"type": "string", "pattern": "^prd_"}, "limit": {"type": "integer"}}}}}},
+    {"if": {"properties": {"intent": {"const": "start_receiving"}}}, "then": {"required": ["idempotency_key"], "properties": {"arguments": {"required": ["supplier_id"], "properties": {"supplier_id": {"type": "string", "pattern": "^sup_"}, "po_id": {"type": ["string", "null"], "pattern": "^po_"}}}}}},
     {"if": {"properties": {"intent": {"const": "record_received"}}}, "then": {"required": ["idempotency_key"], "properties": {"arguments": {"required": ["session_id", "items", "source"], "properties": {"session_id": {"type": "string", "pattern": "^rcv_"}, "items": {"type": "array"}, "source": {"enum": ["voice", "tap"]}, "utterance_id": {"type": "string", "pattern": "^utt_"}}}}}},
-    {"if": {"properties": {"intent": {"enum": ["propose_claim", "confirm", "reject"]}}}, "then": {"required": ["idempotency_key"]}}
+    {"if": {"properties": {"intent": {"const": "show_reconciliation"}}}, "then": {"properties": {"arguments": {"required": ["session_id"], "properties": {"session_id": {"type": "string", "pattern": "^rcv_"}}}}}},
+    {"if": {"properties": {"intent": {"enum": ["propose_claim", "confirm", "reject", "correct"]}}}, "then": {"required": ["idempotency_key"]}}
   ]
 }

@@ -1,0 +1,15 @@
+{
+  "entity_id": "rcv_01",
+  "entries": [
+    {
+      "id": "aud_01",
+      "ts": "2026-11-29T10:06:00+05:30",
+      "actor": "owner",
+      "action": "approve_claim",
+      "entity": "claim",
+      "entity_id": "clm_01",
+      "via": "voice"
+    }
+  ]
+}
+

@@ -1,0 +1,12 @@
+{
+  "status": "ok",
+  "demo_mode": true,
+  "transport": "none",
+  "providers": {
+    "sarvam_stt": false,
+    "sarvam_tts": false,
+    "sarvam_llm": false,
+    "cartesia_tts": false
+  }
+}
+
