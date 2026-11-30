@@ -1,13 +1,11 @@
 # Decision log
 
-| ID | Status | Decision / issue | Owner / next gate |
+| ID | Status | Decision / issue | Owner / resolution |
 | --- | --- | --- | --- |
-| D-001 | Agreed; source conflict reconciled | Round 2 uses SQLite in ./data; PostgreSQL is a production/Round 3 migration target. | M3: implement in a dedicated Compose migration PR |
-| D-002 | Agreed | services/api owns writes, arithmetic, provenance, and PDFs. | M3: implement against contracts |
-| D-003 | Agreed | services/voice owns orchestration; it never calculates or writes SQL. | M1: create after compatibility test |
-| D-004 | Agreed | Use /api/v1, X-Shop-Id, prefixed IDs, paise, and idempotency. | All: review contracts before coding |
-| D-005 | Unresolved; source conflict | WebSocket versus SmallWebRTC. Source of Truth favors SmallWebRTC; playbook favors a Docker spike and likely WebSocket. | Voice + Frontend: two-host Docker spike |
-| D-006 | Unresolved | Existing Python 3.13 conflicts with playbook Python 3.11. | Voice/AI: pin and test Pipecat combination |
-| D-007 | Migration required | Existing services/ai and PostgreSQL Compose are preserved legacy scaffolds. | Do not rename/replace without reviewed migration PR and clean-clone validation |
-
-No proposed architecture in this file changes the current runtime by itself.
+| D-001 | Resolved | Round 2 uses SQLite in `./data` via root `docker-compose.yml`; PostgreSQL is separated to `infra/docker-compose.postgres.yml` for Round 3. | M3 |
+| D-002 | Agreed | `services/api` (port 8000) owns writes, integer-paise arithmetic, provenance, pending actions, and PDFs. | M3 |
+| D-003 | Agreed | `services/voice` (port 7860) owns Pipecat orchestration, SSE events, and typed fallback; never writes SQL or computes money. | M1 |
+| D-004 | Agreed | `/api/v1`, `X-Shop-Id`, prefixed IDs, integer paise, and `Idempotency-Key` enforced across contracts and services. | All |
+| D-005 | Pending spike | `services/voice` defaults `transport_mode` to `websocket` for local Docker portability per Playbook Section 4; SmallWebRTC remains selectable after the two-host Docker spike. | M1 + M2 |
+| D-006 | Resolved | Round 2 `services/api` and `services/voice` Dockerfiles target Python 3.11-slim with pinned versions (`pipecat-ai[sarvam,websocket]==1.14.0`); legacy `services/ai` retains Python 3.13 untouched. | M1 + M3 |
+| D-007 | Resolved | Legacy `services/ai` and PostgreSQL Compose are preserved cleanly in `services/ai/` and `infra/docker-compose.postgres.yml` without interfering with `web:8080`, `api:8000`, `voice:7860`. | All |

@@ -1,140 +1,68 @@
-# RETAIVO
+# RETAIVO — Voice-First Receiving & Shop Operations Assistant
 
-RETAIVO is a multilingual, voice-first operations assistant for Indian Kirana
-stores. It helps owners query shop records, record receiving activity, reconcile
-purchase evidence, and prepare owner-approved supplier discrepancy drafts.
+RETAIVO is a multilingual (`en-IN`, `hi-IN`, `ta-IN`, `te-IN`, `kn-IN`), voice-first operations assistant for Indian kirana stores. Owners speak in their preferred language to check SQL-backed customer balances, record physical deliveries against purchase orders and supplier invoices, review deterministic discrepancies ("potential shortage / potential discrepancy"), and approve a source-linked claim-draft PDF.
 
-## Round 2 planning status
+## Quickstart (Zero-Key Demo Mode)
 
-The current repository is a shared-foundation proposal, not a complete Round 2
-stack. The agreed target is SQLite for Round 2, services/api for
-deterministic business operations, services/voice for Pipecat, and apps/web for
-React. The existing services/ai scaffold and PostgreSQL-only Compose file are
-preserved as pre-existing work and have not been renamed, deleted, or repurposed.
-See docs/decision-log.md before implementing or changing either.
+```bash
+git clone <repository-url> && cd retaivo
+docker compose up --build
+```
 
-This repository is a monorepo. The initial foundation includes a React/Vite
-frontend area, a FastAPI business API area, and a separate FastAPI AI service.
-Live voice, LLM, OCR, and vision provider integrations are intentionally not
-implemented yet.
+Open `http://localhost:8080`.
 
-## Architecture
+- No `.env` file or API keys are required to start (`DEMO_MODE=auto`).
+- When `SARVAM_API_KEY` is absent, the stack runs in **DEMO MODE** with a visible `DEMO MODE` badge, seeded synthetic shop data (`Sri Murugan Stores, Chennai`), fixture invoice extraction, and the typed command fallback console.
+- To enable live Sarvam STT/TTS/LLM/Document AI, copy `.env.example` to `.env`, set `SARVAM_API_KEY=...`, and restart `docker compose up --build`.
+- Microphone access requires `http://localhost:8080` or HTTPS on non-localhost devices.
+
+## Architecture & Service Boundaries
 
 ```text
-apps/web              React + Vite PWA (M2)
-services/api          FastAPI business API + SQLite (M3)
-services/voice        Pipecat/Sarvam target voice service (M1)
-services/ai           Preserved legacy health scaffold; not the Round 2 voice service
-PostgreSQL            Production/Round 3 migration direction
+Browser (React PWA) ──► web (nginx, public port 8080)
+                           ├── /       -> static React + Vite + Tailwind UI
+                           ├── /api    -> api:8000 (FastAPI + SQLite in ./data)
+                           └── /voice  -> voice:7860 (Pipecat + SSE + typed fallback)
 ```
 
-The AI service will eventually orchestrate speech and AI providers while calling
-the business API for validated operations. It does not own database writes or
-business arithmetic.
+| Service | Owner | Port | Responsibility | Never Does |
+| --- | --- | --- | --- | --- |
+| `apps/web` | M2 (Frontend) | `8080` (public) | React 18 + Vite + TS + Tailwind PWA, 5 equal languages, demo badge, nginx reverse proxy | Calculate money or call AI providers |
+| `services/api` | M3 (Backend) | `8000` (internal) | FastAPI, SQLite (`./data`), `samples/shop_seed.xlsx` loader, imports, ledger math (integer paise), fuzzy resolver, reconciliation, ReportLab PDF, pending actions, audit | Depend on audio or Pipecat |
+| `services/voice` | M1 (Voice/AI) | `7860` (internal) | Pipecat (`PipelineWorker` / `WorkerRunner`), Sarvam adapters (`saaras:v4`, `bulbul:v4-flash`), rule-first router, SSE events, typed fallback | Write SQL or compute money |
 
-## Repository structure
+### Preserved Legacy Artifacts
 
-```text
-apps/web/             Frontend application
-services/api/         Business backend
-services/ai/          Preserved legacy scaffold
-services/voice/       Round 2 voice-service ownership placeholder
-contracts/            Shared API, event, and voice-tool contracts
-samples/              Synthetic deterministic demo fixtures
-data/uploads/         Private uploaded source files (ignored)
-data/processed/       Private generated data (ignored)
-docs/                 Project documentation
-infra/                Infrastructure assets
-```
+- `services/ai/` (port `8001`) and `infra/docker-compose.postgres.yml` (PostgreSQL 16) are preserved pre-existing scaffolds from initial repo setup / Round 3 migration planning. They are **not** part of the Round 2 runtime (`web:8080`, `api:8000`, `voice:7860`).
 
-## Prerequisites
+## Contracts & Fixtures
 
-- Git
-- Docker Desktop with Docker Compose v2
-- Python 3.13
-- [uv](https://docs.astral.sh/uv/)
+- `contracts/openapi.yaml` — Authoritative REST and Voice endpoint contract (`/api/v1/*`, `/voice/*`, `X-Shop-Id`, `Idempotency-Key`)
+- `contracts/ui-events.schema.json` — SSE event envelope schema
+- `contracts/tools.schema.json` — Validated voice tool schema
+- `contracts/examples/` — Contract-first JSON examples for mocks and tests
+- `samples/shop_seed.xlsx` — Synthetic Round 2 workbook (35 products, 24 aliases, 2 Rameshes, Saravana Traders, PO `po_01`)
+- `samples/utterances/utterances_30.json` — 30 multilingual test utterances (`en-IN`, `hi-IN`, `ta-IN`)
 
-## Local setup
-
-1. Switch to the AI/voice branch:
-
-   ```powershell
-   git switch feature/ai-voice
-   ```
-
-2. Create a local environment file and replace the placeholder database
-   password with a development-only value:
-
-   ```powershell
-   Copy-Item .env.example .env
-   ```
-
-3. Optional: start the preserved legacy PostgreSQL scaffold. This is not the
-   Round 2 database and must not be described as the target stack:
-
-   ```powershell
-   docker compose up -d db
-   ```
-
-## Environment configuration
-
-`.env.example` documents every supported local setting. Copy it to `.env` and
-never commit the resulting file. Provider API keys are optional at this stage;
-the service does not contact external AI providers yet.
-
-## Docker Compose
-
-The current Compose stack contains PostgreSQL only:
+## Running Tests Locally
 
 ```powershell
-docker compose up -d db
-docker compose ps
-docker compose down
+# Backend API tests (services/api)
+python -m pytest services/api/tests -v --rootdir=services/api --confcutdir=services/api
+
+# Voice service tests (services/voice)
+python -m pytest services/voice/tests -v --rootdir=services/voice --confcutdir=services/voice
+
+# Frontend tests (apps/web)
+cd apps/web && npm test && npm run build
 ```
 
-## AI service
+## Demo Reset & Privacy
 
-From `services/ai`, create the locked virtual environment and run the service:
+- Reload seed state in demo mode: `POST /api/v1/demo/reset` (requires `Idempotency-Key` header).
+- Demo data in `samples/` is completely synthetic. Private uploads, SQLite databases, and generated PDFs live under `./data` (git-ignored).
+- All discrepancy outputs use neutral, non-liable wording (`potential discrepancy`, `potential shortage`, `claim draft`) and require explicit owner confirmation (`voice` or `tap`).
 
-```powershell
-uv sync
-uv run --env-file ../../.env uvicorn app.main:app --reload --host 127.0.0.1 --port 8001
-```
+## License
 
-Check the service from another terminal:
-
-```powershell
-Invoke-RestMethod http://127.0.0.1:8001/health
-```
-
-## Tests
-
-Run the AI service tests from `services/ai`:
-
-```powershell
-uv run pytest
-```
-
-## Round 2 handoff
-
-Read AGENTS.md, then the contracts in contracts/ before implementation. M1 owns
-services/voice/; M2 owns apps/web/; M3 owns services/api/ and integration.
-Shared contract changes require discussion and a pull request.
-
-The target API contract is contracts/openapi.yaml; voice events and approved
-tools are defined in contracts/ui-events.schema.json and contracts/tools.schema.json.
-The fixture-only golden demo is documented in docs/demo-script.md and supported
-by the fictional data in samples/.
-
-## Demo mode, data, and limits
-
-The eventual demo mode must run without provider keys, label mock extraction,
-and offer typed fallback. The current repository does not yet include the
-target web/API/voice runtime, so it does not claim live voice, OCR, import,
-reconciliation, or PDF generation.
-
-Imported documents are untrusted input. Preserve original documents, hashes,
-source references, and audit records; never present a potential discrepancy or
-claim draft as proof of supplier liability. The current and Round 3 boundaries
-are recorded in docs/architecture.md, docs/decision-log.md, and
-docs/round3-roadmap.md.
+MIT — see [LICENSE](LICENSE).
