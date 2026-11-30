@@ -101,17 +101,20 @@ def reconcile(db: Session, shop_id: str, session: ReceivingSession, mode: str = 
         if mode == "three_way" and po is None and (inv is not None or ri is not None):
             flags.append("EXTRA_ITEM")
 
-        expected_qty = invoice_qty if invoice_qty is not None else po_qty
-        if expected_qty is not None:
-            total_phys = accepted_qty + damaged_qty
-            if total_phys < expected_qty:
-                shortage_qty = expected_qty - total_phys
+        total_phys = accepted_qty + damaged_qty
+        if invoice_qty is not None:
+            shortage_qty = max(invoice_qty - accepted_qty - damaged_qty, 0)
+            if shortage_qty > 0:
                 shortage_paise = shortage_qty * effective_rate
                 total_shortage_paise += shortage_paise
                 potential_value_paise += shortage_paise
                 flags.append("POTENTIAL_SHORTAGE")
-                formulas.append(f"({expected_qty}-{total_phys}) x {effective_rate}")
-            elif total_phys > expected_qty:
+                formulas.append(f"({invoice_qty}-{total_phys}) x {effective_rate}")
+            elif total_phys > invoice_qty:
+                flags.append("EXTRA_ITEM")
+        elif po_qty is not None:
+            flags.append("PO_ONLY_REVIEW")
+            if total_phys > po_qty:
                 flags.append("EXTRA_ITEM")
 
         if mode == "three_way" and po_qty is not None and invoice_qty is not None and invoice_qty > po_qty:

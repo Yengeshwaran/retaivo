@@ -6,7 +6,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from app.core.config import get_settings
-from app.core.db import PendingAction, Product, _engine_cache, get_session_factory
+from app.core.db import POItem, PendingAction, Product, _engine_cache, get_session_factory
 from app.main import create_app
 
 
@@ -346,3 +346,74 @@ def test_pending_action_reject_and_expiry(tmp_path: Path, monkeypatch) -> None:
         )
         assert r_exp.status_code == 422
         assert r_exp.json()["error"]["code"] == "INVALID_STATE"
+
+
+def test_po_only_product_does_not_inflate_shortage_total(tmp_path: Path, monkeypatch) -> None:
+    with _make_client(tmp_path, monkeypatch) as client:
+        factory = get_session_factory()
+        with factory() as db:
+            if not db.get(POItem, "poi_03"):
+                db.add(
+                    POItem(
+                        id="poi_03",
+                        shop_id="shop_demo",
+                        po_id="po_01",
+                        product_id="prd_13",
+                        qty=5,
+                        unit="bag",
+                        rate_paise=28000,
+                        source="po",
+                    )
+                )
+                db.commit()
+
+        headers = {"X-Shop-Id": "shop_demo"}
+        r_rcv = client.post(
+            "/api/v1/receiving-sessions",
+            json={"supplier_id": "sup_01", "po_id": "po_01", "source": "voice"},
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        assert r_rcv.status_code == 201
+        session_id = r_rcv.json()["id"]
+
+        r_doc = client.post(
+            "/api/v1/documents",
+            files={"file": ("invoice.svg", b"<svg></svg>", "image/svg+xml")},
+            data={"kind": "invoice", "receiving_session_id": session_id},
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        assert r_doc.status_code == 202
+
+        r_rec = client.post(
+            f"/api/v1/receiving-sessions/{session_id}/received",
+            json={
+                "items": [
+                    {"product_id": "prd_07", "accepted_qty": 10, "damaged_qty": 0},
+                    {"product_id": "prd_12", "accepted_qty": 8, "damaged_qty": 2},
+                ],
+                "source": "voice",
+                "utterance_id": "utt_0031",
+            },
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        assert r_rec.status_code == 200
+
+        r_recon = client.get(
+            f"/api/v1/receiving-sessions/{session_id}/reconciliation?mode=three_way",
+            headers=headers,
+        )
+        assert r_recon.status_code == 200
+        recon = r_recon.json()
+        assert recon["totals"]["potential_shortage_paise"] == 20000
+        assert recon["totals"]["potential_damage_paise"] == 20000
+        assert recon["totals"]["potential_rate_variance_paise"] == 4800
+        assert recon["totals"]["total_potential_paise"] == 44800
+
+        po_only_rows = [row for row in recon["rows"] if row["product_id"] == "prd_13"]
+        assert len(po_only_rows) == 1
+        assert po_only_rows[0]["po_qty"] == 5
+        assert po_only_rows[0]["invoice_qty"] is None
+        assert po_only_rows[0]["shortage_qty"] == 0
+        assert po_only_rows[0]["potential_value_paise"] == 0
+        assert "PO_ONLY_REVIEW" in po_only_rows[0]["flags"]
+        assert "POTENTIAL_SHORTAGE" not in po_only_rows[0]["flags"]
