@@ -1,11 +1,8 @@
-"""Environment configuration for services/api."""
-
 from functools import lru_cache
 from pathlib import Path
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
-
 
 SUPPORTED_LANGUAGES = ["en-IN", "hi-IN", "ta-IN", "te-IN", "kn-IN"]
 
@@ -19,8 +16,6 @@ def _default_samples_dir() -> Path:
 
 
 class Settings(BaseSettings):
-    """Runtime settings for the deterministic business API."""
-
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
@@ -39,7 +34,6 @@ class Settings(BaseSettings):
     cartesia_api_key: SecretStr | None = None
 
     def provider_status(self) -> dict[str, bool]:
-        """Return configured boolean flags without exposing secrets."""
         has_sarvam = bool(self.sarvam_api_key and self.sarvam_api_key.get_secret_value().strip())
         has_cartesia = bool(self.cartesia_api_key and self.cartesia_api_key.get_secret_value().strip())
         return {
@@ -52,18 +46,15 @@ class Settings(BaseSettings):
 
     @property
     def is_demo_mode(self) -> bool:
-        """Resolve DEMO_MODE=auto|true|false safely without crashing on missing keys."""
         raw = self.demo_mode.strip().lower()
         if raw in {"1", "true", "yes", "on"}:
             return True
         if raw in {"0", "false", "no", "off"}:
             return False
-        # DEMO_MODE=auto: enable demo mode whenever Sarvam key is absent.
         return not self.provider_status()["sarvam_doc_ai"]
 
     @property
     def effective_database_url(self) -> str:
-        """Return SQLite database URL under data_dir unless explicitly overridden."""
         if self.database_url:
             return self.database_url
         db_path = (self.data_dir / "retaivo.db").resolve()
@@ -72,6 +63,4 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    """Return cached API settings."""
     return Settings()
-

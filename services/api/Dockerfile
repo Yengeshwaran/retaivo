@@ -2,28 +2,23 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
-    UV_SYSTEM_PYTHON=1
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
 
-RUN pip install --no-cache-dir uv==0.6.14
+COPY pyproject.toml .
+RUN pip install --no-cache-dir uv && uv pip install --system -e .
 
-COPY pyproject.toml ./
-RUN uv pip install --system --no-cache \
-    alembic==1.14.0 \
-    fastapi==0.115.6 \
-    openpyxl==3.1.5 \
-    pydantic==2.10.5 \
-    pydantic-settings==2.7.1 \
-    python-multipart==0.0.20 \
-    rapidfuzz==3.10.1 \
-    reportlab==4.2.5 \
-    sqlalchemy==2.0.36 \
-    uvicorn[standard]==0.34.0
+COPY . .
 
-COPY app ./app
+RUN mkdir -p /data /app/samples
+
+ENV DATA_DIR=/data
+ENV DEMO_MODE=auto
 
 EXPOSE 8000
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"
 
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
